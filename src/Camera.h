@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 
-#include "Component.h"
+#include "ComponentCamera.h"
 
 // Camara del editor: libre (mirar + mover) y orbital alrededor de un target. Solo guarda el estado
 // y aplica los movimientos; leer el raton y el teclado es cosa de quien la usa.
@@ -16,7 +16,7 @@ struct Camera
 
     // FOV, near y far: el mismo componente que las camaras de juego (se editan en Configuration).
     // Lo usan la proyeccion, el encuadre (F) y el picking.
-    ComponentCamera lens;
+    ComponentCamera lens{ nullptr };   // sin owner: no es de ningun GameObject
 
     glm::vec3 position = glm::vec3(0.0f, 2.0f, 5.0f);
     glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);

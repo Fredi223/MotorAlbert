@@ -8,27 +8,33 @@
 #include <glm/glm.hpp>
 
 #include "Component.h"
-#include "Transform.h"
+#include "ComponentCamera.h"
+#include "ComponentMaterial.h"
+#include "ComponentMesh.h"
+#include "ComponentRotator.h"
+#include "ComponentTransform.h"
 #include "Uid.h"
 
-// Datos propios de un GameObject, sin el arbol. Se pueden copiar tal cual (los componentes se
-// clonan): Duplicate y los snapshots del undo copian esto y reconstruyen el arbol aparte.
-struct GameObjectData
+// Nodo de la escena: un nombre, una lista de componentes y sus hijos.
+//
+// components[0] es siempre su ComponentTransform (el puntero transform apunta a el) y no se puede
+// quitar; del resto hay como mucho uno de cada tipo. Cada GameObject es dueno de sus componentes y
+// de sus hijos (unique_ptr), asi que borrar uno borra su rama entera y sus direcciones no cambian al
+// anadir o quitar hermanos. parent no es dueno.
+class GameObject
 {
-    uint64_t uid = 0;               // identificador estable (se serializara en lugar de punteros)
+public:
+    GameObject();
+    GameObject(const GameObject&) = delete;
+    GameObject& operator=(const GameObject&) = delete;
+
+    uint64_t uid = 0;               // identificador estable (se serializa en lugar de punteros)
     std::string name;
-    Transform transform;            // LOCAL, relativo al padre. Todo GameObject tiene uno.
-    Components components;          // Mesh, Material, Camera... como mucho uno de cada tipo
+    bool active = true;             // desactivado no se dibuja, ni el ni sus hijos (IsActiveInHierarchy)
 
-    bool hidden = false;            // oculta tambien a sus hijos (IsHiddenInHierarchy)
+    std::vector<std::unique_ptr<Component>> components;
+    ComponentTransform* transform = nullptr;   // LOCAL, relativo al padre (= components[0])
 
-    bool operator==(const GameObjectData&) const = default;
-};
-
-// Nodo de la escena. Cada GameObject es dueno de sus hijos (unique_ptr), asi que borrar uno borra
-// su rama entera y sus direcciones no cambian al anadir o quitar hermanos. parent no es dueno.
-struct GameObject : GameObjectData
-{
     GameObject* parent = nullptr;
     std::vector<std::unique_ptr<GameObject>> children;
 
@@ -36,6 +42,24 @@ struct GameObject : GameObjectData
     glm::mat4 worldMatrix{ 1.0f };
     glm::vec3 worldAabbMin{ 0.0f };   // sin malla: el punto de la posicion de mundo
     glm::vec3 worldAabbMax{ 0.0f };
+
+    // Anade un componente nuevo del tipo dado y lo devuelve. Si ya tenia uno de ese tipo devuelve el
+    // que habia (uno por tipo). El Transform no se crea: ya lo tiene.
+    Component* CreateComponent(Component::Type type);
+    // El componente del tipo dado, o nullptr si no tiene.
+    Component* GetComponent(Component::Type type);
+    const Component* GetComponent(Component::Type type) const;
+    // Quita el componente del tipo dado (sus recursos se sueltan). El Transform no se puede quitar.
+    void RemoveComponent(Component::Type type);
+
+    // Logica de juego: actualiza sus componentes activos y luego sus hijos. Nada si esta desactivado.
+    void Update(float dt);
+
+    // Copia los datos de src (uid, nombre, active y componentes clonados), sin el arbol: Duplicate y
+    // los snapshots del undo copian objetos asi y reconstruyen el arbol aparte.
+    void CopyDataFrom(const GameObject& src);
+    // true si tiene los mismos datos que other (lo que copia CopyDataFrom).
+    bool SameData(const GameObject& other) const;
 
     // La malla que cuenta para dibujar, el picking, el octree y los AABB: la del componente Mesh si
     // existe, esta activo y tiene malla. nullptr en cualquier otro caso.
@@ -48,8 +72,8 @@ struct GameObject : GameObjectData
     // Color del componente Material si existe y esta activo; blanco si no.
     glm::vec3 ActiveColor() const;
 
-    // true si el o alguno de sus antecesores esta oculto.
-    bool IsHiddenInHierarchy() const;
+    // true si el y todos sus antecesores estan activos.
+    bool IsActiveInHierarchy() const;
 
     // true si ancestor es su padre, abuelo... (un objeto no es descendiente de si mismo).
     bool IsDescendantOf(const GameObject* ancestor) const;

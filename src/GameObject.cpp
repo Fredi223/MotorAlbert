@@ -4,29 +4,112 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+GameObject::GameObject()
+{
+    components.push_back(std::make_unique<ComponentTransform>(this));
+    transform = static_cast<ComponentTransform*>(components[0].get());
+}
+
+Component* GameObject::CreateComponent(Component::Type type)
+{
+    if (Component* existing = GetComponent(type)) return existing;
+
+    std::unique_ptr<Component> c;
+    switch (type)
+    {
+    case Component::Type::Mesh:     c = std::make_unique<ComponentMesh>(this); break;
+    case Component::Type::Material: c = std::make_unique<ComponentMaterial>(this); break;
+    case Component::Type::Camera:   c = std::make_unique<ComponentCamera>(this); break;
+    case Component::Type::Rotator:  c = std::make_unique<ComponentRotator>(this); break;
+    default: return nullptr;
+    }
+    components.push_back(std::move(c));
+    return components.back().get();
+}
+
+Component* GameObject::GetComponent(Component::Type type)
+{
+    for (const auto& c : components)
+        if (c->type == type) return c.get();
+    return nullptr;
+}
+
+const Component* GameObject::GetComponent(Component::Type type) const
+{
+    for (const auto& c : components)
+        if (c->type == type) return c.get();
+    return nullptr;
+}
+
+void GameObject::RemoveComponent(Component::Type type)
+{
+    if (type == Component::Type::Transform) return;
+    for (size_t i = 0; i < components.size(); ++i)
+    {
+        if (components[i]->type == type)
+        {
+            components.erase(components.begin() + i);
+            return;
+        }
+    }
+}
+
+void GameObject::Update(float dt)
+{
+    if (!active) return;
+    for (const auto& c : components)
+        if (c->active) c->Update(dt);
+    for (const auto& child : children)
+        child->Update(dt);
+}
+
+void GameObject::CopyDataFrom(const GameObject& src)
+{
+    uid = src.uid;
+    name = src.name;
+    active = src.active;
+    components.clear();
+    for (const auto& c : src.components)
+        components.push_back(c->Clone(this));
+    transform = static_cast<ComponentTransform*>(components[0].get());
+}
+
+bool GameObject::SameData(const GameObject& other) const
+{
+    if (uid != other.uid || name != other.name || active != other.active) return false;
+    if (components.size() != other.components.size()) return false;
+    for (size_t i = 0; i < components.size(); ++i)
+    {
+        const Component& a = *components[i];
+        const Component& b = *other.components[i];
+        if (a.type != b.type || !a.Equals(b)) return false;
+    }
+    return true;
+}
+
 const ComponentMesh* GameObject::ActiveMesh() const
 {
-    const ComponentMesh* m = components.Get<ComponentMesh>();
-    return (m && m->enabled && m->mesh) ? m : nullptr;
+    const auto* m = static_cast<const ComponentMesh*>(GetComponent(Component::Type::Mesh));
+    return (m && m->active && m->mesh) ? m : nullptr;
 }
 
 GLuint GameObject::ActiveTexture() const
 {
-    const ComponentMaterial* mat = components.Get<ComponentMaterial>();
-    return (mat && mat->enabled && mat->texture) ? mat->texture->id : 0;
+    const auto* mat = static_cast<const ComponentMaterial*>(GetComponent(Component::Type::Material));
+    return (mat && mat->active && mat->texture) ? mat->texture->id : 0;
 }
 
 glm::vec3 GameObject::ActiveColor() const
 {
-    const ComponentMaterial* mat = components.Get<ComponentMaterial>();
-    return (mat && mat->enabled) ? mat->color : glm::vec3(1.0f);
+    const auto* mat = static_cast<const ComponentMaterial*>(GetComponent(Component::Type::Material));
+    return (mat && mat->active) ? mat->color : glm::vec3(1.0f);
 }
 
-bool GameObject::IsHiddenInHierarchy() const
+bool GameObject::IsActiveInHierarchy() const
 {
     for (const GameObject* go = this; go; go = go->parent)
-        if (go->hidden) return true;
-    return false;
+        if (!go->active) return false;
+    return true;
 }
 
 bool GameObject::IsDescendantOf(const GameObject* ancestor) const
@@ -38,13 +121,13 @@ bool GameObject::IsDescendantOf(const GameObject* ancestor) const
 
 glm::mat4 GameObject::ComputeWorldMatrix() const
 {
-    const glm::mat4 local = transform.GetMatrix();
+    const glm::mat4 local = transform->GetMatrix();
     return parent ? parent->ComputeWorldMatrix() * local : local;
 }
 
 void GameObject::UpdateWorld(const glm::mat4& parentWorld)
 {
-    worldMatrix = parentWorld * transform.GetMatrix();
+    worldMatrix = parentWorld * transform->GetMatrix();
 
     const ComponentMesh* m = ActiveMesh();
     if (!m)

@@ -48,21 +48,6 @@ bool Simulation::Stop(Scene& scene, ResourceManager& resources)
     return true;
 }
 
-// Logica de juego de los componentes. De momento solo el Rotator.
-static bool UpdateComponents(Scene& scene, float dt)
-{
-    bool moved = false;
-    scene.ForEach([dt, &moved](GameObject& go) {
-        const auto* rotator = go.components.Get<ComponentRotator>();
-        if (!rotator || !rotator->enabled || rotator->degreesPerSecond == glm::vec3(0.0f)) return;
-        // remainder deja el angulo en [-180, 180]: no crece sin limite en un Play largo.
-        for (int axis = 0; axis < 3; ++axis)
-            go.transform.rotation[axis] = std::remainder(go.transform.rotation[axis] + rotator->degreesPerSecond[axis] * dt, 360.0f);
-        moved = true;
-    });
-    return moved;
-}
-
 float Simulation::Tick(Scene& scene, float realDeltaSeconds)
 {
     float dt = 0.0f;
@@ -75,8 +60,10 @@ float Simulation::Tick(Scene& scene, float realDeltaSeconds)
 
     gameTime += dt;
     ++gameFrames;
-    // Los objetos que se mueven cambian su AABB de mundo: el octree se reconstruye ya (antes del
-    // render de este frame) para que culling y picking los encuentren donde estan.
-    if (UpdateComponents(scene, dt)) scene.RebuildOctree();
+    // Cada GameObject actualiza sus componentes (de momento solo el Rotator hace algo). Los objetos que
+    // se mueven cambian su AABB de mundo: el octree se reconstruye ya (antes del render de este frame)
+    // para que culling y picking los encuentren donde estan.
+    scene.Update(dt);
+    scene.RebuildOctree();
     return dt;
 }

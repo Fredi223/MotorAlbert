@@ -68,15 +68,25 @@ add_executable(MotorAlbert
     src/Uid.h
     src/GameObject.cpp
     src/GameObject.h
+    src/Component.cpp
     src/Component.h
-    src/Transform.h
+    src/ComponentCamera.cpp
+    src/ComponentCamera.h
+    src/ComponentMaterial.cpp
+    src/ComponentMaterial.h
+    src/ComponentMesh.cpp
+    src/ComponentMesh.h
+    src/ComponentRotator.cpp
+    src/ComponentRotator.h
+    src/ComponentTransform.cpp
+    src/ComponentTransform.h
 )
 
 target_include_directories(MotorAlbert PRIVATE src)
 # SYSTEM: stb_image.h es codigo externo y no debe dar avisos con /W4.
 target_include_directories(MotorAlbert SYSTEM PRIVATE ${Stb_INCLUDE_DIR})
 
-# Las extensiones gtx de GLM (yawPitchRoll en Transform.h) exigen esta macro antes de incluirlas;
+# Las extensiones gtx de GLM (euler_angles en ComponentTransform.cpp y ResourceManager.cpp) exigen esta macro antes de incluirlas;
 # definirla aqui evita depender del orden de los #include.
 target_compile_definitions(MotorAlbert PRIVATE GLM_ENABLE_EXPERIMENTAL)
 

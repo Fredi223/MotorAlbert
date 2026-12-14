@@ -14,10 +14,20 @@ UndoHistory::SceneState UndoHistory::Capture(const Scene& scene, const GameObjec
 {
     SceneState s;
     scene.ForEach([&s](const GameObject& go) {
-        s.objects.push_back({ go, go.parent ? go.parent->uid : 0 });
+        auto copy = std::make_unique<GameObject>();
+        copy->CopyDataFrom(go);
+        s.objects.push_back({ std::move(copy), go.parent ? go.parent->uid : 0 });
     });
     s.selectedUid = selected ? selected->uid : 0;
     return s;
+}
+
+bool UndoHistory::SameObjects(const std::vector<ObjectState>& a, const std::vector<ObjectState>& b)
+{
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].parentUid != b[i].parentUid || !a[i].data->SameData(*b[i].data)) return false;
+    return true;
 }
 
 // Sustituye la escena viva por el estado dado (que se consume).
@@ -29,8 +39,8 @@ void UndoHistory::Apply(SceneState& s, Scene& scene, GameObject*& selected)
     std::unordered_map<uint64_t, GameObject*> byUid{ { 0, &scene.root } };
     for (ObjectState& state : s.objects)
     {
-        auto go = std::make_unique<GameObject>();
-        static_cast<GameObjectData&>(*go) = std::move(state.data);
+        // El objeto guardado pasa a la escena tal cual (sus componentes ya apuntan a el como owner).
+        std::unique_ptr<GameObject> go = std::move(state.data);
         GameObject* parent = byUid.at(state.parentUid);
         go->parent = parent;
         byUid[go->uid] = go.get();
@@ -63,7 +73,7 @@ void UndoHistory::Update(Scene& scene, GameObject*& selected)
     wantUndo = wantRedo = false;
 
     SceneState current = Capture(scene, selected);
-    if (current.objects == committed.objects) {
+    if (SameObjects(current.objects, committed.objects)) {
         committed.selectedUid = current.selectedUid;   // la seleccion previa al cambio es la que se recupera al deshacer
         return;
     }

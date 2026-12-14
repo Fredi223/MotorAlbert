@@ -237,7 +237,7 @@ void Renderer::FlushLines(const glm::mat4& viewProj)
 
 void Renderer::DrawSelectionWireframe(const GameObject& go)
 {
-    if (go.hidden) return;   // un hijo oculto no se dibuja, asi que tampoco se resalta
+    if (!go.active) return;   // un hijo desactivado no se dibuja, asi que tampoco se resalta
     go.Draw(uModelLoc);      // no hace nada si no tiene malla (p. ej. el padre vacio de un FBX)
     for (const auto& child : go.children)
         DrawSelectionWireframe(*child);
@@ -267,7 +267,7 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
     glm::mat4 cullViewProj = projection * view;
     if (const GameObject* cullCam = scene.FindCullingCamera())
     {
-        cullViewProj = cullCam->components.Get<ComponentCamera>()->GetProjection(aspect) * CameraViewFromWorld(cullCam->worldMatrix);
+        cullViewProj = static_cast<const ComponentCamera*>(cullCam->GetComponent(Component::Type::Camera))->GetProjection(aspect) * CameraViewFromWorld(cullCam->worldMatrix);
         stats.cullingCamera = cullCam->name;
     }
     const Frustum frustum = ExtractFrustum(cullViewProj);
@@ -298,7 +298,7 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
     {
         const GameObject& go = *goPtr;
         const ComponentMesh* meshComp = go.ActiveMesh();   // el componente se puede haber desactivado este frame
-        if (!meshComp || go.IsHiddenInHierarchy()) continue;
+        if (!meshComp || !go.IsActiveInHierarchy()) continue;
 
         if (frustumCulling && !AABBInsideFrustum(frustum, go.worldAabbMin, go.worldAabbMax))
             continue;
@@ -348,7 +348,7 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
 
     // === RESALTADO DE LA SELECCION ===
     // Se vuelve a dibujar el objeto seleccionado (y sus hijos) en wireframe naranja, encima del modelo.
-    if (selected && !selected->IsHiddenInHierarchy())
+    if (selected && selected->IsActiveInHierarchy())
     {
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
         glEnable(GL_POLYGON_OFFSET_LINE);
@@ -361,9 +361,9 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
 
-    // Descartados = los que se verian (con malla y no ocultos) menos los dibujados.
+    // Descartados = los que se verian (con malla y activos) menos los dibujados.
     int visible = 0;
-    scene.ForEach([&visible](const GameObject& go) { if (go.HasMesh() && !go.IsHiddenInHierarchy()) ++visible; });
+    scene.ForEach([&visible](const GameObject& go) { if (go.HasMesh() && go.IsActiveInHierarchy()) ++visible; });
     stats.culled = visible - stats.drawn;
 
     // === DEBUG DRAW ===
@@ -374,8 +374,8 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
         });
     if (showCameraFrustums)
         scene.ForEach([&](const GameObject& go) {
-            const auto* cam = go.components.Get<ComponentCamera>();
-            if (!cam || !cam->enabled || go.IsHiddenInHierarchy()) return;
+            const auto* cam = static_cast<const ComponentCamera*>(go.GetComponent(Component::Type::Camera));
+            if (!cam || !cam->active || !go.IsActiveInHierarchy()) return;
             const glm::vec3 color = cam->cullingCamera ? glm::vec3(1.0f, 0.5f, 0.0f) : glm::vec3(1.0f, 1.0f, 0.2f);
             AddFrustum(cam->GetProjection(aspect) * CameraViewFromWorld(go.worldMatrix), color);
         });

@@ -105,7 +105,7 @@ GameObject* Editor::PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayD
     std::vector<std::pair<float, GameObject*>> hits;
     for (GameObject* go : candidates)
     {
-        if (go->IsHiddenInHierarchy() || !go->HasMesh()) continue;
+        if (!go->IsActiveInHierarchy() || !go->HasMesh()) continue;
         float tEnter = 0.0f;
         if (RayIntersectsAABB(rayOrigin, rayDir, go->worldAabbMin, go->worldAabbMax, tEnter))
             hits.emplace_back(tEnter, go);

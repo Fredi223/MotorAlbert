@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 
 struct Frustum;
-struct GameObject;
+class GameObject;
 
 // Octree de los GameObject con malla, indexados por su AABB de mundo. Solo las hojas guardan
 // objetos; uno que cruza el limite entre hojas esta en todas las que toca (las consultas quitan

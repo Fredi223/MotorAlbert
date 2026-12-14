@@ -32,8 +32,8 @@ const GameObject* Scene::FindCullingCamera() const
 {
     const GameObject* found = nullptr;
     ForEach([&found](const GameObject& go) {
-        const auto* cam = go.components.Get<ComponentCamera>();
-        if (!found && cam && cam->enabled && cam->cullingCamera && !go.IsHiddenInHierarchy()) found = &go;
+        const auto* cam = static_cast<const ComponentCamera*>(go.GetComponent(Component::Type::Camera));
+        if (!found && cam && cam->active && cam->cullingCamera && go.IsActiveInHierarchy()) found = &go;
     });
     return found;
 }
@@ -41,8 +41,8 @@ const GameObject* Scene::FindCullingCamera() const
 GameObject* Scene::CreateCamera(const glm::mat4& worldTransform)
 {
     GameObject* go = CreateEmpty("Camera");
-    go->transform.SetFromMatrix(worldTransform);
-    go->components.Add<ComponentCamera>();
+    go->transform->SetFromMatrix(worldTransform);
+    go->CreateComponent(Component::Type::Camera);
     go->UpdateWorld(glm::mat4(1.0f));
     return go;
 }
@@ -108,24 +108,24 @@ GameObject* Scene::AddChild(GameObject* parent, std::unique_ptr<GameObject> chil
 // cada una una sola vez aunque la usen varios nodos).
 static void SetMeshOn(GameObject& go, const ModelMeshRef& ref, ResourceManager& resources)
 {
-    go.components.Add<ComponentMesh>().mesh = resources.GetMesh(ref.meshUid);
-    ComponentMaterial& material = go.components.Add<ComponentMaterial>();
-    material.texture = ref.textureUid ? resources.GetTexture(ref.textureUid) : nullptr;
-    material.color = ref.color;
+    static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh))->mesh = resources.GetMesh(ref.meshUid);
+    auto* material = static_cast<ComponentMaterial*>(go.CreateComponent(Component::Type::Material));
+    material->texture = ref.textureUid ? resources.GetTexture(ref.textureUid) : nullptr;
+    material->color = ref.color;
 }
 
 // Un nodo con una sola malla la lleva el mismo; con varias, cada una va en un hijo (un GameObject
 // tiene una malla).
 static void BuildNode(Scene& scene, const ModelNodeData& node, GameObject& go, ResourceManager& resources)
 {
-    go.transform.SetFromMatrix(node.transform);
+    go.transform->SetFromMatrix(node.transform);
     if (node.kind == NodeKind::Camera)
     {
         // Camara del FBX (Import Settings sin "Ignore cameras"): una camara de juego con sus datos.
-        ComponentCamera& cam = go.components.Add<ComponentCamera>();
-        cam.fovDeg = node.cameraFovDeg;
-        cam.nearPlane = node.cameraNear;
-        cam.farPlane = node.cameraFar;
+        auto* cam = static_cast<ComponentCamera*>(go.CreateComponent(Component::Type::Camera));
+        cam->fovDeg = node.cameraFovDeg;
+        cam->nearPlane = node.cameraNear;
+        cam->farPlane = node.cameraFar;
     }
     if (node.meshes.size() == 1)
         SetMeshOn(go, node.meshes[0], resources);
@@ -163,8 +163,8 @@ GameObject* Scene::AddPrimitive(const char* name, MeshPtr mesh)
     auto go = std::make_unique<GameObject>();
     go->uid = GenerateUID();
     go->name = name;
-    go->components.Add<ComponentMesh>().mesh = std::move(mesh);
-    go->components.Add<ComponentMaterial>();   // sin textura: la checker
+    static_cast<ComponentMesh*>(go->CreateComponent(Component::Type::Mesh))->mesh = std::move(mesh);
+    go->CreateComponent(Component::Type::Material);   // sin textura: la checker
 
     GameObject* raw = AddChild(nullptr, std::move(go));
     RebuildOctree();
@@ -176,7 +176,7 @@ GameObject* Scene::AddPrimitive(const char* name, MeshPtr mesh)
 static std::unique_ptr<GameObject> CloneTree(const GameObject& src, GameObject* parent)
 {
     auto copy = std::make_unique<GameObject>();
-    static_cast<GameObjectData&>(*copy) = src;
+    copy->CopyDataFrom(src);
     copy->uid = GenerateUID();
     copy->parent = parent;
     copy->worldMatrix = src.worldMatrix;
@@ -193,7 +193,7 @@ GameObject* Scene::Duplicate(GameObject* go)
 
     auto copy = CloneTree(*go, go->parent);
     copy->name += "_copy";
-    copy->transform.position += glm::vec3(0.1f, 0.0f, 0.1f);
+    copy->transform->position += glm::vec3(0.1f, 0.0f, 0.1f);
 
     GameObject* raw = copy.get();
     auto& siblings = go->parent->children;
@@ -219,7 +219,7 @@ bool Scene::Reparent(GameObject* go, GameObject* newParent)
 
     // Conservar la posicion en el mundo: local nuevo = inversa(mundo del padre nuevo) * mundo actual.
     const glm::mat4 world = go->ComputeWorldMatrix();
-    go->transform.SetFromMatrix(glm::inverse(newParent->ComputeWorldMatrix()) * world);
+    go->transform->SetFromMatrix(glm::inverse(newParent->ComputeWorldMatrix()) * world);
 
     auto it = FindInParent(go);
     std::unique_ptr<GameObject> owned = std::move(*it);

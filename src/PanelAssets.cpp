@@ -488,12 +488,12 @@ void Editor::ReleaseRemovedResources(const std::vector<uint64_t>& removed)
     // Los GameObjects que usaban sus mallas o texturas se quedan sin ellas (la checker / sin malla).
     int unhooked = 0;
     scene.ForEach([&](GameObject& go) {
-        if (auto* mesh = go.components.Get<ComponentMesh>(); mesh && mesh->mesh && gone.count(mesh->mesh->uid))
+        if (auto* mesh = static_cast<ComponentMesh*>(go.GetComponent(Component::Type::Mesh)); mesh && mesh->mesh && gone.count(mesh->mesh->uid))
         {
             mesh->mesh.reset();
             ++unhooked;
         }
-        if (auto* mat = go.components.Get<ComponentMaterial>(); mat && mat->texture && gone.count(mat->texture->uid))
+        if (auto* mat = static_cast<ComponentMaterial*>(go.GetComponent(Component::Type::Material)); mat && mat->texture && gone.count(mat->texture->uid))
         {
             mat->texture.reset();
             ++unhooked;

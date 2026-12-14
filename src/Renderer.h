@@ -5,7 +5,7 @@
 #include <glm/glm.hpp>
 
 class Scene;
-struct GameObject;
+class GameObject;
 
 // Lo que ha hecho el ultimo Render (lo muestran el Viewport y Configuration).
 struct RenderStats

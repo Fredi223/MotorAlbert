@@ -127,7 +127,7 @@ void Editor::DrawConfiguration()
             std::vector<const Mesh*> meshes;
             scene.ForEach([&](const GameObject& o) {
                 ++objectCount;
-                if (const auto* m = o.components.Get<ComponentMesh>(); m && m->mesh) meshes.push_back(m->mesh.get());
+                if (const auto* m = static_cast<const ComponentMesh*>(o.GetComponent(Component::Type::Mesh)); m && m->mesh) meshes.push_back(m->mesh.get());
             });
             std::sort(meshes.begin(), meshes.end());
             meshes.erase(std::unique(meshes.begin(), meshes.end()), meshes.end());

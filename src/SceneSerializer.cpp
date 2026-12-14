@@ -29,8 +29,8 @@ namespace
 
     json ComponentToJson(const Component& c)
     {
-        json j = { { "type", Component::TypeName(c.GetType()) }, { "enabled", c.enabled } };
-        switch (c.GetType())
+        json j = { { "type", Component::TypeName(c.type) }, { "enabled", c.active } };
+        switch (c.type)
         {
         case Component::Type::Mesh:
         {
@@ -72,7 +72,7 @@ namespace
 
         if (type == Component::TypeName(Component::Type::Mesh))
         {
-            auto& mesh = go.components.Add<ComponentMesh>();
+            auto& mesh = *static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh));
             if (const uint64_t uid = j.value("mesh", uint64_t{ 0 }))
             {
                 mesh.mesh = resources.GetMesh(uid);
@@ -85,7 +85,7 @@ namespace
         }
         else if (type == Component::TypeName(Component::Type::Material))
         {
-            auto& material = go.components.Add<ComponentMaterial>();
+            auto& material = *static_cast<ComponentMaterial*>(go.CreateComponent(Component::Type::Material));
             if (const uint64_t uid = j.value("texture", uint64_t{ 0 }))
             {
                 material.texture = resources.GetTexture(uid);
@@ -96,8 +96,8 @@ namespace
         }
         else if (type == Component::TypeName(Component::Type::Camera))
         {
-            auto& cam = go.components.Add<ComponentCamera>();
-            const ComponentCamera defaults;
+            auto& cam = *static_cast<ComponentCamera*>(go.CreateComponent(Component::Type::Camera));
+            const ComponentCamera defaults(nullptr);
             cam.fovDeg = j.value("fov", defaults.fovDeg);
             cam.nearPlane = j.value("near", defaults.nearPlane);
             cam.farPlane = j.value("far", defaults.farPlane);
@@ -106,8 +106,8 @@ namespace
         }
         else if (type == Component::TypeName(Component::Type::Rotator))
         {
-            auto& rotator = go.components.Add<ComponentRotator>();
-            rotator.degreesPerSecond = Vec3FromJson(j.value("degreesPerSecond", json()), ComponentRotator{}.degreesPerSecond);
+            auto& rotator = *static_cast<ComponentRotator*>(go.CreateComponent(Component::Type::Rotator));
+            rotator.degreesPerSecond = Vec3FromJson(j.value("degreesPerSecond", json()), ComponentRotator(nullptr).degreesPerSecond);
             added = &rotator;
         }
         else
@@ -115,7 +115,7 @@ namespace
             Console::LogError("Escena: componente desconocido \"%s\" en %s (se ignora)", type.c_str(), go.name.c_str());
             return;
         }
-        added->enabled = j.value("enabled", true);
+        added->active = j.value("enabled", true);
     }
 }
 
@@ -124,17 +124,18 @@ json SceneSerializer::ToJson(const Scene& scene)
     json objects = json::array();
     scene.ForEach([&objects](const GameObject& go) {
         json components = json::array();
-        for (const auto& c : go.components) components.push_back(ComponentToJson(*c));
+        for (const auto& c : go.components)
+            if (c->type != Component::Type::Transform) components.push_back(ComponentToJson(*c));   // el Transform va aparte
 
         objects.push_back({
             { "uid", go.uid },
             { "parent", go.parent ? go.parent->uid : 0 },
             { "name", go.name },
-            { "hidden", go.hidden },
+            { "hidden", !go.active },
             { "transform", {
-                { "position", Vec3ToJson(go.transform.position) },
-                { "rotation", Vec3ToJson(go.transform.rotation) },
-                { "scale", Vec3ToJson(go.transform.scale) } } },
+                { "position", Vec3ToJson(go.transform->position) },
+                { "rotation", Vec3ToJson(go.transform->GetEulerDegrees()) },   // grados (version 1)
+                { "scale", Vec3ToJson(go.transform->scale) } } },
             { "components", std::move(components) },
         });
     });
@@ -167,12 +168,12 @@ bool SceneSerializer::FromJson(const json& data, Scene& scene, ResourceManager& 
                 usedUids.insert(go->uid);
                 Console::LogError("Escena: %s tenia un UID invalido o repetido (se le asigna otro)", go->name.c_str());
             }
-            go->hidden = j.value("hidden", false);
+            go->active = !j.value("hidden", false);
 
             const json& t = j.value("transform", json::object());
-            go->transform.position = Vec3FromJson(t.value("position", json()), glm::vec3(0.0f));
-            go->transform.rotation = Vec3FromJson(t.value("rotation", json()), glm::vec3(0.0f));
-            go->transform.scale = Vec3FromJson(t.value("scale", json()), glm::vec3(1.0f));
+            go->transform->position = Vec3FromJson(t.value("position", json()), glm::vec3(0.0f));
+            go->transform->SetEulerDegrees(Vec3FromJson(t.value("rotation", json()), glm::vec3(0.0f)));
+            go->transform->scale = Vec3FromJson(t.value("scale", json()), glm::vec3(1.0f));
 
             for (const json& c : j.value("components", json::array()))
                 ComponentFromJson(c, *go, resources);

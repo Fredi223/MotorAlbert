@@ -10,7 +10,7 @@ class Scene;
 // Undo/Redo del editor por snapshots de la escena.
 //
 // Un snapshot es la lista de los GameObject en preorden (cada padre antes que sus hijos), con sus
-// datos (GameObjectData) y el UID de su padre: con eso se reconstruye el arbol tal cual. Las mallas
+// datos (una copia del GameObject sin hijos) y el UID de su padre: con eso se reconstruye el arbol tal cual. Las mallas
 // y texturas son recursos compartidos (shared_ptr): el snapshot mantiene vivos los de un objeto
 // borrado (cuentan como referencias) y deshacer solo los vuelve a enlazar, sin cargarlos otra vez.
 // La seleccion se guarda por UID.
@@ -36,10 +36,8 @@ public:
 
 private:
     struct ObjectState {
-        GameObjectData data;
-        uint64_t parentUid = 0;   // 0 = primer nivel
-
-        bool operator==(const ObjectState&) const = default;
+        std::unique_ptr<GameObject> data;   // copia de sus datos y componentes, sin padre ni hijos
+        uint64_t parentUid = 0;             // 0 = primer nivel
     };
     struct SceneState {
         std::vector<ObjectState> objects;   // preorden
@@ -53,5 +51,6 @@ private:
     bool wantUndo = false, wantRedo = false;
 
     static SceneState Capture(const Scene& scene, const GameObject* selected);
+    static bool SameObjects(const std::vector<ObjectState>& a, const std::vector<ObjectState>& b);
     void Apply(SceneState& s, Scene& scene, GameObject*& selected);
 };

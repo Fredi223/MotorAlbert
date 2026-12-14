@@ -5,11 +5,12 @@
 #include <fstream>
 #include <set>
 #include <vector>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtx/euler_angles.hpp>
 #include <nlohmann/json.hpp>
 
 #include "Logger.h"
 #include "Primitives.h"
-#include "Transform.h"
 #include "Uid.h"
 
 namespace fs = std::filesystem;
@@ -414,14 +415,15 @@ uint64_t ResourceManager::ImportModel(const fs::path& asset, const fs::path& ext
         // de los ejes, por encima del nodo raiz: mover o escalar esa raiz afecta al modelo entero.
         // (La Baker House necesita +90 en X: sus vertices ya vienen con Y arriba pero su nodo los gira
         // -90. Antes se corregia por nombre; ahora lo dice su .meta, con axis "custom".)
-        Transform fix;
-        fix.scale = glm::vec3(model.unitScale * options.globalScale);
-        fix.rotation = options.AxisRotation();
+        // Giro en grados aplicado como yaw (Y), pitch (X) y roll (Z), igual que el Transform.
+        const glm::vec3 axisRad = glm::radians(options.AxisRotation());
+        const glm::mat4 fix = glm::scale(glm::yawPitchRoll(axisRad.y, axisRad.x, axisRad.z),
+                                         glm::vec3(model.unitScale * options.globalScale));
 
         ModelNodeData root;
         ConvertNode(model.root, meshUids, textureUids, model.meshes, root);
         root.name = ToUtf8(asset.stem());
-        root.transform = fix.GetMatrix() * root.transform;
+        root.transform = fix * root.transform;
         SaveModelFile(ToUtf8(LibraryFile(ResourceType::Model, modelUid)), root);
 
         json metaMeshes = json::array();

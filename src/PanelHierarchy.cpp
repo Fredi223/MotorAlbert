@@ -35,7 +35,7 @@ void Editor::DrawHierarchyNode(GameObject& go, HierarchyOps& ops)
     if (revealSelection && selectedObject && selectedObject->IsDescendantOf(&go))
         ImGui::SetNextItemOpen(true);
 
-    const ImVec4 textColor = go.IsHiddenInHierarchy() ? ImVec4(0.5f, 0.5f, 0.5f, 1.0f) : ImVec4(1, 1, 1, 1);
+    const ImVec4 textColor = !go.IsActiveInHierarchy() ? ImVec4(0.5f, 0.5f, 0.5f, 1.0f) : ImVec4(1, 1, 1, 1);
     ImGui::PushStyleColor(ImGuiCol_Text, textColor);
     const bool open = ImGui::TreeNodeEx(reinterpret_cast<void*>(static_cast<uintptr_t>(go.uid)), flags, "%s", go.name.c_str());
     ImGui::PopStyleColor();

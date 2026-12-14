@@ -34,8 +34,11 @@ public:
     GameObject* FindByUid(uint64_t uid);
 
     // La camara de juego que hace el frustum culling: la primera con ComponentCamera activo, marcada como
-    // cullingCamera y no oculta. nullptr = se usa la camara del editor.
+    // cullingCamera y en un objeto activo. nullptr = se usa la camara del editor.
     const GameObject* FindCullingCamera() const;
+
+    // Logica de juego (durante Play): llama a Update de todos los objetos, desde la raiz.
+    void Update(float dt) { root.Update(dt); }
 
     // Crea una camara de juego (GameObject con ComponentCamera) de primer nivel.
     GameObject* CreateCamera(const glm::mat4& worldTransform);

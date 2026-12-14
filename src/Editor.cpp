@@ -73,21 +73,14 @@ void Editor::ProcessEvent(const SDL_Event& e)
         {
             if (selectedObject)
             {
-                selectedObject->hidden = !selectedObject->hidden;
-
-                if (selectedObject->hidden)
-                {
-                    Console::LogInfo("%s ocultado (con sus hijos)", selectedObject->name.c_str());
-                    selectedObject = nullptr;
-                }
-                else
-                {
-                    Console::LogInfo("%s mostrado", selectedObject->name.c_str());
-                }
+                // Igual que la casilla Active del Inspector. Sigue seleccionado: H otra vez lo vuelve a activar.
+                selectedObject->active = !selectedObject->active;
+                Console::LogInfo(selectedObject->active ? "%s activado" : "%s desactivado (con sus hijos)",
+                    selectedObject->name.c_str());
             }
             else
             {
-                Console::LogError("[H] No hay ningun objeto seleccionado que ocultar");
+                Console::LogError("[H] No hay ningun objeto seleccionado que activar o desactivar");
             }
         }
         else if (sc == SDL_SCANCODE_N && !io.WantTextInput)
@@ -376,8 +369,8 @@ void Editor::AssignDroppedTexture(uint64_t textureUid)
         return;
     }
 
-    ComponentMaterial& material = target->components.Add<ComponentMaterial>();   // lo crea si no tenia
-    material.texture = resources.GetTexture(textureUid);   // la anterior se descarga sola si era su ultima referencia
+    auto* material = static_cast<ComponentMaterial*>(target->CreateComponent(Component::Type::Material));   // lo crea si no tenia
+    material->texture = resources.GetTexture(textureUid);   // la anterior se descarga sola si era su ultima referencia
     const ResourceManager::Entry* entry = resources.Find(textureUid);
     Console::LogInfo("Textura aplicada a: %s (%s)", target->name.c_str(), entry ? entry->name.c_str() : "?");
 }

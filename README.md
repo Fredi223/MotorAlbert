@@ -44,7 +44,7 @@ ajustan en **Configuration > Input / Camera**.
 | Control | Acción |
 |---|---|
 | Clic izquierdo en el Viewport | Seleccionar el objeto bajo el cursor (test contra sus triángulos); clic en vacío = deseleccionar. El objeto seleccionado y sus hijos se resaltan con un wireframe naranja |
-| `H` | Ocultar / mostrar el objeto seleccionado (y sus hijos) |
+| `H` | Activar / desactivar el objeto seleccionado (y sus hijos), como su casilla del Inspector |
 | `N` | Activar / desactivar las normales de toda la escena |
 | `Ctrl` + `Z` / `Ctrl` + `Y` (o `Ctrl` + `Shift` + `Z`) | Deshacer / rehacer |
 | `Ctrl` + `S` | Guardar la escena |

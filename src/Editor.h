@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include "Camera.h"
 #include "ModuleModelLoader.h"   // ModelImportOptions
@@ -19,7 +20,7 @@ class ResourceManager;
 class Scene;
 class Simulation;
 class UndoHistory;
-struct GameObject;
+class GameObject;
 
 // Editor del motor: la interfaz de ImGui (menu, paneles, viewport), la camara del editor, la
 // seleccion y el input. Usa el motor (Scene, Renderer, FrameTiming) pero el motor no sabe nada de el.
@@ -97,6 +98,8 @@ private:
 
     // --- Paneles ---
     void DrawInspector();
+    // Posicion, rotacion (en grados) y escala del Transform. true si ha cambiado.
+    bool DrawTransform(GameObject& go);
     // Inspector de un asset seleccionado en el explorador: datos, vista previa e Import Settings (con
     // Apply, que reimporta, y Revert). En PanelInspector.cpp.
     void DrawAssetInspector();
@@ -224,6 +227,13 @@ private:
     // GameObject (el doble clic en una textura se le sigue aplicando); seleccionar un objeto lo quita.
     bool inspectAsset = false;
     GameObject* lastInspectedObject = nullptr;
+    // Rotacion del Transform en grados tal como se esta editando, y el cuaternion del que sale. Se
+    // guardan porque pasar de cuaternion a grados no da siempre los mismos numeros (170 puede volver
+    // como -10 con los otros ejes girados 180): solo se recalculan si el cuaternion cambia por otro lado
+    // (undo, el Rotator, otro objeto).
+    glm::vec3 rotationEuler{ 0.0f };
+    glm::quat rotationEulerQuat{ 1.0f, 0.0f, 0.0f, 0.0f };
+    const GameObject* rotationEulerOwner = nullptr;
     std::string importEditFor;   // asset cuyas opciones se estan editando (si cambia, se vuelven a leer)
     TextureImportOptions textureImportEdit, textureImportSaved;
     ModelImportOptions modelImportEdit, modelImportSaved;

@@ -52,7 +52,7 @@ struct ModelImportOptions
     bool ignoreCameras = true;
     bool ignoreLights = true;
 
-    // Rotacion (grados, como Transform::rotation) que se aplica en la raiz.
+    // Rotacion (grados X, Y, Z, como los del Inspector) que se aplica en la raiz.
     glm::vec3 AxisRotation() const
     {
         if (axis == Axis::ZUp) return glm::vec3(-90.0f, 0.0f, 0.0f);

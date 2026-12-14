@@ -15,14 +15,28 @@
 // UI de cada componente. Viven aqui (en el editor) y no en los componentes para que el motor no
 // dependa de ImGui. Devuelven true si el cambio afecta al octree (hay que reconstruirlo).
 
-static bool DrawTransform(Transform& transform)
+bool Editor::DrawTransform(GameObject& go)
 {
     // Se edita el transform LOCAL (relativo al padre). Las matrices y AABB de mundo de el y de
     // sus hijos se recalculan antes de dibujar (Scene::UpdateTransforms).
+    ComponentTransform& transform = *go.transform;
     bool changed = false;
 
     changed |= ImGui::DragFloat3("Position", glm::value_ptr(transform.position), 0.1f);
-    changed |= ImGui::DragFloat3("Rotation", glm::value_ptr(transform.rotation), 0.5f);
+
+    // La rotacion se guarda como cuaternion y se edita en grados (ver rotationEuler en Editor.h).
+    if (rotationEulerOwner != &go || rotationEulerQuat != transform.rotation)
+    {
+        rotationEuler = transform.GetEulerDegrees();
+        rotationEulerOwner = &go;
+    }
+    if (ImGui::DragFloat3("Rotation", glm::value_ptr(rotationEuler), 0.5f))
+    {
+        transform.SetEulerDegrees(rotationEuler);
+        changed = true;
+    }
+    rotationEulerQuat = transform.rotation;
+
     if (ImGui::DragFloat3("Scale", glm::value_ptr(transform.scale), 0.05f))
     {
         // Escala 0 haria la matriz no invertible (el reparent la invierte). Se conserva el signo:
@@ -34,7 +48,7 @@ static bool DrawTransform(Transform& transform)
     }
     if (ImGui::Button("Reset Transform"))
     {
-        transform = Transform{};
+        transform.Reset();
         changed = true;
     }
 
@@ -165,7 +179,7 @@ static void DrawCamera(ComponentCamera& comp, const GameObject& go, Scene& scene
     if (ImGui::Checkbox("Culling camera", &comp.cullingCamera) && comp.cullingCamera)
     {
         scene.ForEach([&](GameObject& other) {
-            auto* cam = other.components.Get<ComponentCamera>();
+            auto* cam = static_cast<ComponentCamera*>(other.GetComponent(Component::Type::Camera));
             if (cam && cam != &comp) cam->cullingCamera = false;
         });
         Console::LogInfo("%s hace ahora el frustum culling", go.name.c_str());
@@ -208,6 +222,10 @@ void Editor::DrawInspector()
     }
 
     GameObject& go = *selectedObject;
+    // Casilla Active delante del nombre, como en Unity (la tecla H hace lo mismo).
+    ImGui::Checkbox("##active", &go.active);
+    ImGui::SetItemTooltip("Active: desactivado no se dibuja ni se selecciona, ni el ni sus hijos");
+    ImGui::SameLine();
     char nameBuf[128];
     std::snprintf(nameBuf, sizeof(nameBuf), "%s", go.name.c_str());
     if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf)))
@@ -216,9 +234,9 @@ void Editor::DrawInspector()
         go.parent && go.parent != &scene.root ? go.parent->name.c_str() : "<scene>", go.children.size());
     ImGui::Separator();
 
-    // El Transform es fijo: todo GameObject tiene uno, no se puede desactivar ni quitar.
+    // El Transform es el primer componente: todo GameObject tiene uno, no se puede desactivar ni quitar.
     if (ImGui::CollapsingHeader("Transform (local)", ImGuiTreeNodeFlags_DefaultOpen))
-        scene.structureDirty |= DrawTransform(go.transform);
+        scene.structureDirty |= DrawTransform(go);
 
     // El resto de componentes, en el orden en que se anadieron. Quitar uno se aplica al acabar el
     // bucle, para no borrar de la lista mientras se recorre.
@@ -226,12 +244,16 @@ void Editor::DrawInspector()
     for (const auto& compPtr : go.components)
     {
         Component& comp = *compPtr;
-        const Component::Type type = comp.GetType();
+        const Component::Type type = comp.type;
+        if (type == Component::Type::Transform) continue;
         ImGui::PushID(static_cast<int>(type));
 
-        // Checkbox de enabled delante de la cabecera, como en Unity.
-        if (ImGui::Checkbox("##enabled", &comp.enabled))
+        // Casilla de activo delante de la cabecera, como en Unity.
+        bool enabled = comp.active;
+        if (ImGui::Checkbox("##enabled", &enabled))
         {
+            if (enabled) comp.Enable();
+            else comp.Disable();
             // Una malla desactivada no se dibuja ni se puede seleccionar: el octree debe saberlo.
             if (type == Component::Type::Mesh) scene.structureDirty = true;
         }
@@ -246,7 +268,7 @@ void Editor::DrawInspector()
 
         if (open)
         {
-            ImGui::BeginDisabled(!comp.enabled);
+            ImGui::BeginDisabled(!comp.active);
             switch (type)
             {
             case Component::Type::Mesh:     scene.structureDirty |= DrawMesh(static_cast<ComponentMesh&>(comp), go, renderer, resources); break;
@@ -263,7 +285,7 @@ void Editor::DrawInspector()
 
     if (toRemove != Component::Type::Count)
     {
-        go.components.Remove(toRemove);   // sus recursos se descargan solos si era la ultima referencia
+        go.RemoveComponent(toRemove);   // sus recursos se descargan solos si era la ultima referencia
         if (toRemove == Component::Type::Mesh) scene.structureDirty = true;
         Console::LogInfo("Componente %s quitado de %s", Component::TypeName(toRemove), go.name.c_str());
     }
@@ -273,12 +295,13 @@ void Editor::DrawInspector()
         ImGui::OpenPopup("add component");
     if (ImGui::BeginPopup("add component"))
     {
-        for (int t = 0; t < static_cast<int>(Component::Type::Count); ++t)
+        // Desde Mesh: el Transform no se anade (ya lo tiene).
+        for (int t = static_cast<int>(Component::Type::Mesh); t < static_cast<int>(Component::Type::Count); ++t)
         {
             const auto type = static_cast<Component::Type>(t);
-            if (ImGui::MenuItem(Component::TypeName(type), nullptr, false, !go.components.Has(type)))
+            if (ImGui::MenuItem(Component::TypeName(type), nullptr, false, go.GetComponent(type) == nullptr))
             {
-                go.components.Add(type);
+                go.CreateComponent(type);
                 Console::LogInfo("Componente %s anadido a %s", Component::TypeName(type), go.name.c_str());
             }
         }
