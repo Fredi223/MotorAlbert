@@ -142,7 +142,7 @@ void Editor::DrawFrame()
 
     // Matrices de mundo al dia con lo editado este frame (Inspector) antes de dibujar.
     scene.UpdateTransforms();
-    renderStats = renderer.Render(scene, view, projection);
+    renderStats = renderer.Render(scene, view, projection, selectedObject);
 
     Console::DrawConsole("Console", &showConsole);
     DrawHierarchy();

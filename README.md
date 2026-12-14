@@ -4,7 +4,8 @@ Motor 3D en C++20 con OpenGL 4.6 (Core Profile) y SDL3, desarrollado para la asi
 de Motores. Esta versión (**v2.0**) corresponde a la **Entrega 2 — Editor del motor**:
 escena jerárquica de GameObjects con componentes, cámara como componente con frustum
 culling y picking acelerados por un octree, gestor de recursos con formato propio en
-`Library/`, serialización de la escena y Play / Pause / Stop.
+`Library/`, explorador de assets con opciones de importado, serialización de la escena y
+Play / Pause / Stop.
 
 - **Repositorio:** https://github.com/Fredi223/MotorAlbert
 - **Releases:** https://github.com/Fredi223/MotorAlbert/releases
@@ -42,7 +43,7 @@ ajustan en **Configuration > Input / Camera**.
 
 | Control | Acción |
 |---|---|
-| Clic izquierdo en el Viewport | Seleccionar el objeto bajo el cursor (test contra sus triángulos); clic en vacío = deseleccionar |
+| Clic izquierdo en el Viewport | Seleccionar el objeto bajo el cursor (test contra sus triángulos); clic en vacío = deseleccionar. El objeto seleccionado y sus hijos se resaltan con un wireframe naranja |
 | `H` | Ocultar / mostrar el objeto seleccionado (y sus hijos) |
 | `N` | Activar / desactivar las normales de toda la escena |
 | `Ctrl` + `Z` / `Ctrl` + `Y` (o `Ctrl` + `Shift` + `Z`) | Deshacer / rehacer |
@@ -150,13 +151,10 @@ Todas se pueden acoplar (docking) y mostrar u ocultar desde el menú **View**.
 
 Además de lo que pide la entrega:
 
-- **Gestor de recursos ampliado** (los requisitos de la entrega aplazada, hechos aunque se
-  entrega a tiempo):
-  - **Explorador de assets** con árbol de carpetas, rejilla con iconos y miniaturas,
-    *New Folder*, borrar carpetas enteras e importar en la carpeta abierta.
-  - **Opciones de importado** de texturas (filtro, wrap, flip) y de modelos (escala, ejes,
-    cámaras y luces), guardadas en el `.meta` (ver *Opciones de importado*).
-  - **Cámaras de los FBX** importadas como cámaras de juego.
+- **Explorador de assets** con miniaturas de las texturas, *New Folder*, borrar carpetas
+  enteras e importar en la carpeta abierta.
+- **Cámaras de los FBX** importadas como cámaras de juego (con su FOV, near y far) cuando no
+  se ignoran.
 - **Color difuso del material**: los materiales del FBX que solo tienen color (sin textura)
   se ven con su color, y se puede editar en el Inspector.
 - **Deshacer / rehacer** de cualquier cambio en la escena (transform, componentes,

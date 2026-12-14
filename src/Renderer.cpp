@@ -23,6 +23,7 @@ void Renderer::Init(int width, int height)
     uProjLoc = glGetUniformLocation(shaderProgram, "uProjection");
     uColorLoc = glGetUniformLocation(shaderProgram, "uColor");
     uUseTextureLoc = glGetUniformLocation(shaderProgram, "uUseTexture");
+    uUnlitLoc = glGetUniformLocation(shaderProgram, "uUnlit");
 
     normalUModelLoc = glGetUniformLocation(normalShaderProgram, "uModel");
     normalUViewLoc = glGetUniformLocation(normalShaderProgram, "uView");
@@ -234,7 +235,16 @@ void Renderer::FlushLines(const glm::mat4& viewProj)
     lineVertices.clear();
 }
 
-RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const glm::mat4& projection)
+void Renderer::DrawSelectionWireframe(const GameObject& go)
+{
+    if (go.hidden) return;   // un hijo oculto no se dibuja, asi que tampoco se resalta
+    go.Draw(uModelLoc);      // no hace nada si no tiene malla (p. ej. el padre vacio de un FBX)
+    for (const auto& child : go.children)
+        DrawSelectionWireframe(*child);
+}
+
+RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const glm::mat4& projection,
+                             const GameObject* selected)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, viewportFBO);
     glViewport(0, 0, viewportWidth, viewportHeight);
@@ -334,6 +344,21 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
             }
             glUseProgram(shaderProgram);
         }
+    }
+
+    // === RESALTADO DE LA SELECCION ===
+    // Se vuelve a dibujar el objeto seleccionado (y sus hijos) en wireframe naranja, encima del modelo.
+    if (selected && !selected->IsHiddenInHierarchy())
+    {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        glEnable(GL_POLYGON_OFFSET_LINE);
+        glPolygonOffset(-1.0f, -1.0f);   // acerca las lineas a la camara para que no se mezclen con las caras
+        glUniform1i(uUnlitLoc, 1);   // sin luz: el mismo naranja por todos los lados
+        glUniform3f(uColorLoc, 1.0f, 0.6f, 0.0f);
+        DrawSelectionWireframe(*selected);
+        glUniform1i(uUnlitLoc, 0);
+        glDisable(GL_POLYGON_OFFSET_LINE);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
 
     // Descartados = los que se verian (con malla y no ocultos) menos los dibujados.

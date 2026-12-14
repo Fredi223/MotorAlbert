@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 
 class Scene;
+struct GameObject;
 
 // Lo que ha hecho el ultimo Render (lo muestran el Viewport y Configuration).
 struct RenderStats
@@ -47,7 +48,9 @@ public:
     // Dibuja la rejilla, los objetos que pasan el frustum culling (consultando el octree) y el debug
     // draw en el framebuffer del viewport. view/projection son los de la camara desde la que se mira;
     // el culling usa la culling camera de la escena si hay una, o esta misma camara si no.
-    RenderStats Render(const Scene& scene, const glm::mat4& view, const glm::mat4& projection);
+    // selected (puede ser nullptr) se resalta en naranja, con sus hijos.
+    RenderStats Render(const Scene& scene, const glm::mat4& view, const glm::mat4& projection,
+                       const GameObject* selected);
 
     // Ultimo rayo de picking (en mundo), para el debug draw.
     void SetPickRay(const glm::vec3& from, const glm::vec3& to) { pickRayFrom = from; pickRayTo = to; hasPickRay = true; }
@@ -67,9 +70,10 @@ private:
     void AddBox(const glm::vec3& min, const glm::vec3& max, const glm::vec3& color);
     void AddFrustum(const glm::mat4& vp, const glm::vec3& color);
     void FlushLines(const glm::mat4& viewProj);
+    void DrawSelectionWireframe(const GameObject& go);
 
     GLuint shaderProgram = 0, normalShaderProgram = 0, gridShaderProgram = 0, lineShaderProgram = 0;
-    GLint uModelLoc = -1, uViewLoc = -1, uProjLoc = -1, uColorLoc = -1, uUseTextureLoc = -1;
+    GLint uModelLoc = -1, uViewLoc = -1, uProjLoc = -1, uColorLoc = -1, uUseTextureLoc = -1, uUnlitLoc = -1;
     GLint normalUModelLoc = -1, normalUViewLoc = -1, normalUProjLoc = -1;
     GLint normalULengthLoc = -1, normalUColorLoc = -1;
     GLint gridUViewLoc = -1, gridUProjLoc = -1;

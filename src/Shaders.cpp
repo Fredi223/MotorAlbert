@@ -41,9 +41,16 @@ out vec4 FragColor;
 uniform sampler2D uTexture;
 uniform vec3 uColor;        // color difuso del material
 uniform bool uUseTexture;   // false = color liso (material sin textura y con color)
+uniform bool uUnlit;        // true = uColor tal cual, sin luz (resaltado de la seleccion)
 
 void main()
 {
+    if (uUnlit)
+    {
+        FragColor = vec4(uColor, 1.0);
+        return;
+    }
+
     vec3 light = normalize(vec3(0.3, 0.5, 0.8));
     float diff = max(dot(normalize(Normal), light), 0.0);
 
