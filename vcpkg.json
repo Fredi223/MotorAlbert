@@ -6,6 +6,13 @@
     "glm",
     "assimp",
     "nlohmann-json",
+    "stb",
+    {
+      "name": "glad",
+      "features": [
+        "gl-api-46"
+      ]
+    },
     {
       "name": "imgui",
       "features": [

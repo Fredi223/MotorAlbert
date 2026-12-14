@@ -14,6 +14,8 @@ find_package(glm CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(glad CONFIG REQUIRED)
+find_package(Stb REQUIRED)   # stb es solo de cabeceras: da la carpeta Stb_INCLUDE_DIR, no un target
 
 add_executable(MotorAlbert
     src/main.cpp
@@ -68,16 +70,11 @@ add_executable(MotorAlbert
     src/GameObject.h
     src/Component.h
     src/Transform.h
-    src/stb_image.h
-    src/vendor/glad/src/glad.c
-    src/vendor/glad/include/glad/glad.h
-    src/vendor/glad/include/KHR/khrplatform.h
 )
 
-target_include_directories(MotorAlbert PRIVATE
-    src
-    src/vendor/glad/include
-)
+target_include_directories(MotorAlbert PRIVATE src)
+# SYSTEM: stb_image.h es codigo externo y no debe dar avisos con /W4.
+target_include_directories(MotorAlbert SYSTEM PRIVATE ${Stb_INCLUDE_DIR})
 
 # Las extensiones gtx de GLM (yawPitchRoll en Transform.h) exigen esta macro antes de incluirlas;
 # definirla aqui evita depender del orden de los #include.
@@ -90,6 +87,7 @@ target_link_libraries(MotorAlbert PRIVATE
     assimp::assimp
     imgui::imgui
     nlohmann_json::nlohmann_json
+    glad::glad
 )
 
 if(WIN32)

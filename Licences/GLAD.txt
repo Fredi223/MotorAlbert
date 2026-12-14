@@ -1,5 +1,5 @@
-GLAD - cargador de OpenGL (generado con glad 0.1.36, OpenGL 4.6 Core)
-Codigo incluido en src/vendor/glad/. Proyecto: https://github.com/Dav1dde/glad
+GLAD - cargador de OpenGL (glad 0.1.36, OpenGL 4.6), instalado con vcpkg (port glad, feature gl-api-46).
+Proyecto: https://github.com/Dav1dde/glad
 
 El generador glad es de David Herberth y se distribuye bajo licencia MIT.
 Los ficheros KHR/khrplatform.h incluidos llevan la siguiente licencia de Khronos:

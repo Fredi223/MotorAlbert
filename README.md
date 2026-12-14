@@ -222,7 +222,7 @@ licencias de las librerías de terceros están en la carpeta [`Licences/`](Licen
 - **Visual Studio 2022** (con el workload "Desarrollo para escritorio con C++").
 - **CMake** 3.21 o superior (incluido con Visual Studio 2022, o instalable aparte).
 - **vcpkg**, en modo manifest — las dependencias (SDL3, GLM, Assimp, ImGui,
-  nlohmann-json) se resuelven automáticamente a partir de [`vcpkg.json`](vcpkg.json), no
+  nlohmann-json, GLAD para OpenGL 4.6 y stb_image) se resuelven automáticamente a partir de [`vcpkg.json`](vcpkg.json), no
   hace falta instalarlas a mano. La versión de las librerías la fija el baseline de
   [`vcpkg-configuration.json`](vcpkg-configuration.json).
 
@@ -275,8 +275,7 @@ licencias de las librerías de terceros están en la carpeta [`Licences/`](Licen
 ### Estructura del repositorio
 
 ```
-src/            Código fuente del motor y del editor
-src/vendor/     Dependencias que no vienen de vcpkg (GLAD, generado para GL 4.6 Core)
+src/            Código fuente del motor y del editor (todas las librerías vienen de vcpkg)
 Assets/         Modelos, texturas, escenas y sus .meta; se copian junto al .exe
 Licences/       Licencias de las librerías de terceros
 docs/           Material de la asignatura
