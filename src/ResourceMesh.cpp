@@ -1,11 +1,11 @@
 #include "ResourceMesh.h"
 
-#include "LibraryFormat.h"
+#include "MeshImporter.h"
 
 bool ResourceMesh::LoadInMemory()
 {
     data = Mesh{};
-    if (!LoadMeshFile(libraryPath, data)) return false;
+    if (!MeshImporter::Load(libraryPath, data)) return false;
     data.SetupMesh();
     return true;
 }

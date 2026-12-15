@@ -1,6 +1,6 @@
 #pragma once
 
-#include "LibraryFormat.h"   // ModelNodeData
+#include "ModelImporter.h"   // ModelNodeData
 #include "Resource.h"
 
 // Modelo importado (Library/Models/<uid>.model): el arbol de nodos con los UIDs de sus mallas y

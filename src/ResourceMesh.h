@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ModuleModelLoader.h"   // Mesh
+#include "Mesh.h"
 #include "Resource.h"
 
 // Malla importada (Library/Meshes/<uid>.mesh). Cargada, sus vertices estan en la GPU (data).

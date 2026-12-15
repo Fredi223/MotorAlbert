@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "TextureLoader.h"
+#include "Texture.h"
 
 // Decodifica un .dds ya leido a memoria. Soporta DXT1/DXT3/DXT5 (se conservan comprimidos, con los
 // mipmaps del archivo) y RGB/RGBA sin comprimir de 24/32 bits (se pasan a RGBA8). Los datos se

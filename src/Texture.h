@@ -28,7 +28,7 @@ struct TextureImportOptions
     bool operator==(const TextureImportOptions&) const = default;
 };
 
-// Textura decodificada en memoria de CPU, lista para guardarla en Library (.tex) o subirla a la GPU.
+// Textura decodificada en memoria de CPU (la rellena TextureImporter), lista para guardarla en Library (.tex) o subirla a la GPU.
 // Las filas ya estan volteadas (origen abajo a la izquierda, como espera OpenGL).
 struct TextureData
 {
@@ -42,17 +42,9 @@ struct TextureData
     TextureSampler sampler;
 };
 
-// Decodifica una imagen segun su extension: PNG/JPG/TGA/BMP con stb_image (siempre a RGBA) y DDS con
-// DdsLoader. Aplica los flips de las opciones (no a los DXT) y copia su sampler. false si falla; el
-// motivo se escribe en la Consola.
-bool DecodeImageFile(const std::string& utf8Path, TextureData& out, const TextureImportOptions& options = {});
-
 // Crea una textura de OpenGL con los datos y su sampler (siempre con mipmaps). 0 si no hay datos.
 GLuint UploadTexture(const TextureData& data);
 
 // Aplica filtro y wrap a una textura ya creada.
 void ApplySampler(GLuint texture, const TextureSampler& sampler);
 
-// Lee un archivo entero a memoria. La ruta es UTF-8 (asi funciona con tildes en Windows, donde
-// fopen interpreta las rutas en la codificacion ANSI).
-bool ReadWholeFile(const std::string& utf8Path, std::vector<uint8_t>& out);

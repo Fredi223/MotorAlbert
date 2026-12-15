@@ -25,10 +25,14 @@ add_executable(MotorAlbert
     src/Geometry.h
     src/Logger.cpp
     src/Logger.h
-    src/LibraryFormat.cpp
-    src/LibraryFormat.h
-    src/ModuleModelLoader.cpp
-    src/ModuleModelLoader.h
+    src/BinaryFile.cpp
+    src/BinaryFile.h
+    src/Mesh.cpp
+    src/Mesh.h
+    src/MeshImporter.cpp
+    src/MeshImporter.h
+    src/ModelImporter.cpp
+    src/ModelImporter.h
     src/Octree.cpp
     src/Octree.h
     src/Primitives.cpp
@@ -39,8 +43,10 @@ add_executable(MotorAlbert
     src/Shaders.h
     src/SystemInfo.cpp
     src/SystemInfo.h
-    src/TextureLoader.cpp
-    src/TextureLoader.h
+    src/Texture.cpp
+    src/Texture.h
+    src/TextureImporter.cpp
+    src/TextureImporter.h
     src/UndoHistory.cpp
     src/UndoHistory.h
     src/DdsLoader.cpp

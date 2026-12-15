@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ModuleModelLoader.h"
+#include "Mesh.h"
 
 // Geometrias basicas generadas por codigo, con el mismo formato de vertice que los FBX
 // (pos3, normal3, uv2, color3). Todas miden 1 unidad y estan centradas en el origen.

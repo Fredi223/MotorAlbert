@@ -1,7 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 
-#include "ModuleModelLoader.h"
+#include "Mesh.h"
 
 // Calculos geometricos del motor: AABB, frustum culling y raycast para el picking.
 

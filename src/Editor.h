@@ -10,9 +10,9 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "Camera.h"
-#include "ModuleModelLoader.h"   // ModelImportOptions
+#include "ModelImporter.h"   // ModelImportOptions
 #include "Renderer.h"   // RenderStats
-#include "TextureLoader.h"   // TextureImportOptions
+#include "Texture.h"   // TextureImportOptions
 
 class FrameTiming;
 class Renderer;

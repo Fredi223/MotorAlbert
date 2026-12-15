@@ -2,18 +2,20 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <fstream>
 #include <set>
 #include <vector>
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtx/euler_angles.hpp>
 #include <nlohmann/json.hpp>
 
 #include "Logger.h"
+#include "MeshImporter.h"
+#include "ModelImporter.h"
 #include "Primitives.h"
 #include "ResourceMesh.h"
 #include "ResourceModel.h"
 #include "ResourceTexture.h"
+#include "TextureImporter.h"
 #include "Uid.h"
 
 namespace fs = std::filesystem;
@@ -42,6 +44,12 @@ namespace
         std::error_code ec;
         const auto t = fs::last_write_time(p, ec);
         return ec ? 0 : int64_t(t.time_since_epoch().count());
+    }
+
+    // Milisegundos desde start (los tiempos de importar y de cargar que salen en la Consola).
+    double MillisecondsSince(std::chrono::steady_clock::time_point start)
+    {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
 
     fs::path MetaPath(const fs::path& asset) { return fs::path(asset).concat(".meta"); }
@@ -211,7 +219,7 @@ void ResourceManager::Init(const std::string& baseDir)
         {
             Mesh mesh = b.create();
             mesh.name = b.name;
-            SaveMeshFile(r->libraryPath, mesh);
+            MeshImporter::Save(r->libraryPath, mesh);
         }
     }
 
@@ -314,8 +322,9 @@ uint64_t ResourceManager::ImportTexture(const fs::path& asset, const TextureImpo
         fs::exists(lib);
     if (!upToDate)
     {
+        const auto start = std::chrono::steady_clock::now();
         TextureData data;
-        if (!DecodeImageFile(ToUtf8(asset), data, options) || !SaveTextureFile(ToUtf8(lib), data))
+        if (!TextureImporter::Import(ToUtf8(asset), data, options) || !TextureImporter::Save(ToUtf8(lib), data))
         {
             Console::LogError("No se pudo importar la textura %s", rel.c_str());
             return 0;
@@ -323,30 +332,13 @@ uint64_t ResourceManager::ImportTexture(const fs::path& asset, const TextureImpo
         meta = { { "uid", uid }, { "type", "texture" }, { "format", TEX_FORMAT_VERSION }, { "timestamp", stamp },
             { "import", TextureOptionsToJson(options) } };
         WriteMeta(asset, meta);
-        Console::LogInfo("Importada textura %s -> Library/Textures/%llu.tex", rel.c_str(), (unsigned long long)uid);
+        Console::LogInfo("Importada textura %s en %.1f ms -> Library/Textures/%llu.tex", rel.c_str(), MillisecondsSince(start),
+            (unsigned long long)uid);
     }
 
     Register(uid, Resource::Type::Texture, rel, rel);
     byAssetPath[rel] = uid;
     return uid;
-}
-
-// Convierte el arbol de nodos de Assimp al del .model, con los UIDs de cada malla y de su textura.
-static void ConvertNode(const ModelNode& node, const std::vector<uint64_t>& meshUids,
-    const std::vector<uint64_t>& textureUids, const std::vector<Mesh>& meshes, ModelNodeData& out)
-{
-    out.name = node.name;
-    out.transform = node.transform;
-    out.kind = node.kind;
-    out.cameraFovDeg = node.cameraFovDeg;
-    // Near y far tal cual: escalarlos con la escala de unidades los dejaba inservibles (Street trae
-    // 0.1 y 100, que con su escala serian 1 mm y 1 m) y coinciden con los de la camara por defecto.
-    out.cameraNear = std::max(0.001f, node.cameraNear);
-    out.cameraFar = std::max(out.cameraNear * 2.0f, node.cameraFar);
-    for (unsigned int idx : node.meshIndices)
-        out.meshes.push_back({ meshUids[idx], textureUids[idx], meshes[idx].name, meshes[idx].diffuseColor });
-    for (const ModelNode& child : node.children)
-        ConvertNode(child, meshUids, textureUids, meshes, out.children.emplace_back());
 }
 
 static int CountNodes(const ModelNodeData& node)
@@ -385,7 +377,8 @@ uint64_t ResourceManager::ImportModel(const fs::path& asset, const fs::path& ext
 
     if (!upToDate)
     {
-        Model model = ::LoadModel(ToUtf8(asset), options);
+        const auto start = std::chrono::steady_clock::now();
+        const Model model = ModelImporter::Import(ToUtf8(asset), options);
         if (model.meshes.empty())
         {
             Console::LogError("No se pudo importar el modelo %s", rel.c_str());
@@ -400,10 +393,10 @@ uint64_t ResourceManager::ImportModel(const fs::path& asset, const fs::path& ext
 
         for (size_t i = 0; i < model.meshes.size(); ++i)
         {
-            Mesh& mesh = model.meshes[i];
+            const Mesh& mesh = model.meshes[i];
             if (meshUids[i] == 0) meshUids[i] = GenerateUID();
             meshNames[i] = mesh.name;
-            SaveMeshFile(ToUtf8(LibraryFile(Resource::Type::Mesh, meshUids[i])), mesh);
+            MeshImporter::Save(ToUtf8(LibraryFile(Resource::Type::Mesh, meshUids[i])), mesh);
 
             if (mesh.texturePath.empty()) continue;
             // La ruta del material puede ser solo el nombre de archivo o la ruta absoluta del PC donde
@@ -427,20 +420,8 @@ uint64_t ResourceManager::ImportModel(const fs::path& asset, const fs::path& ext
             textureUids[i] = cached->second;
         }
 
-        // La raiz del .model lleva el nombre del archivo, la escala (de unidades por la global) y el giro
-        // de los ejes, por encima del nodo raiz: mover o escalar esa raiz afecta al modelo entero.
-        // (La Baker House necesita +90 en X: sus vertices ya vienen con Y arriba pero su nodo los gira
-        // -90. Antes se corregia por nombre; ahora lo dice su .meta, con axis "custom".)
-        // Giro en grados aplicado como yaw (Y), pitch (X) y roll (Z), igual que el Transform.
-        const glm::vec3 axisRad = glm::radians(options.AxisRotation());
-        const glm::mat4 fix = glm::scale(glm::yawPitchRoll(axisRad.y, axisRad.x, axisRad.z),
-                                         glm::vec3(model.unitScale * options.globalScale));
-
-        ModelNodeData root;
-        ConvertNode(model.root, meshUids, textureUids, model.meshes, root);
-        root.name = ToUtf8(asset.stem());
-        root.transform = fix * root.transform;
-        SaveModelFile(ToUtf8(LibraryFile(Resource::Type::Model, modelUid)), root);
+        const ModelNodeData root = ModelImporter::CreateNodeTree(model, meshUids, textureUids, ToUtf8(asset.stem()), options);
+        ModelImporter::Save(ToUtf8(LibraryFile(Resource::Type::Model, modelUid)), root);
 
         json metaMeshes = json::array();
         for (size_t i = 0; i < meshUids.size(); ++i)
@@ -449,8 +430,9 @@ uint64_t ResourceManager::ImportModel(const fs::path& asset, const fs::path& ext
             { "import", ModelOptionsToJson(options) }, { "meshes", metaMeshes },
             { "info", { { "nodes", CountNodes(root) }, { "cameras", model.cameraCount }, { "lights", model.lightCount } } } };
         WriteMeta(asset, meta);
-        Console::LogInfo("Importado modelo %s -> Library/Models/%llu.model (%zu mallas)", rel.c_str(),
-            (unsigned long long)modelUid, meshUids.size());
+        // El tiempo incluye leer el FBX con Assimp, guardar sus mallas y el .model, e importar sus texturas.
+        Console::LogInfo("Importado %s en %.1f ms -> Library/Models/%llu.model (%zu mallas)", rel.c_str(),
+            MillisecondsSince(start), (unsigned long long)modelUid, meshUids.size());
     }
 
     Register(modelUid, Resource::Type::Model, rel, rel);
@@ -481,6 +463,7 @@ Resource* ResourceManager::RequestResource(uint64_t uid, Resource::Type type)
     // 0 -> 1: se carga desde Library.
     if (r->referenceCount == 0)
     {
+        const auto start = std::chrono::steady_clock::now();
         if (!r->LoadInMemory())
         {
             Console::LogError("No se pudo leer %s %s (%s)", Resource::TypeName(type), r->name.c_str(), r->libraryPath.c_str());
@@ -488,7 +471,7 @@ Resource* ResourceManager::RequestResource(uint64_t uid, Resource::Type type)
             return nullptr;
         }
         r->loaded = true;
-        Console::LogInfo("Recurso cargado desde Library: %s %s", Resource::TypeName(type), r->name.c_str());
+        Console::LogInfo("Cargado desde Library en %.2f ms: %s %s", MillisecondsSince(start), Resource::TypeName(type), r->name.c_str());
     }
     ++r->referenceCount;
     return r;

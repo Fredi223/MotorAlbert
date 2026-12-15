@@ -5,7 +5,7 @@
 #include <glad/glad.h>
 
 #include "GameObject.h"
-#include "ModuleModelLoader.h"
+#include "Mesh.h"
 #include "Octree.h"
 
 class ResourceManager;

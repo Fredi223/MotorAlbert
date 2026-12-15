@@ -3,7 +3,7 @@
 bool ResourceModel::LoadInMemory()
 {
     root = ModelNodeData{};
-    return LoadModelFile(libraryPath, root);
+    return ModelImporter::Load(libraryPath, root);
 }
 
 void ResourceModel::UnloadFromMemory()

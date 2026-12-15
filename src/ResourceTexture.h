@@ -3,7 +3,7 @@
 #include <glad/glad.h>
 
 #include "Resource.h"
-#include "TextureLoader.h"   // TextureData
+#include "Texture.h"   // TextureData
 
 // Textura importada (Library/Textures/<uid>.tex). Cargada, esta en la GPU con el id de GL id.
 class ResourceTexture : public Resource

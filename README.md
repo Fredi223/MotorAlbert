@@ -197,9 +197,9 @@ Además de lo que pide la entrega:
   El frustum culling descarta subárboles enteros, y el picking solo prueba los objetos de
   los nodos que cruza el rayo.
 - **Separación motor / editor**: el código del motor no depende de ImGui. *Motor*: `Scene`,
-  `GameObject`, `Component`, `ResourceManager`, `LibraryFormat`, `SceneSerializer`,
-  `Simulation`, `Renderer`, `Octree`, `Geometry`, `Camera`, `Shaders`, `TextureLoader`,
-  `DdsLoader`, `ModuleModelLoader`, `Primitives`, `FrameTiming`. *Editor*: la clase `Editor`,
+  `GameObject`, `Component`, `Resource`, `ResourceManager`, los importadores (`ModelImporter`,
+  `MeshImporter`, `TextureImporter`), `SceneSerializer`, `Simulation`, `Renderer`, `Octree`,
+  `Geometry`, `Camera`, `Shaders`, `Mesh`, `Texture`, `DdsLoader`, `Primitives`, `FrameTiming`. *Editor*: la clase `Editor`,
   repartida en un archivo por panel (`Panel*.cpp`), `EditorCamera.cpp`, `EditorSceneFile.cpp`,
   y `UndoHistory`.
 - El código del motor compila sin avisos con `/W4`.

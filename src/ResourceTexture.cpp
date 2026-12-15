@@ -1,11 +1,11 @@
 #include "ResourceTexture.h"
 
-#include "LibraryFormat.h"
+#include "TextureImporter.h"
 
 bool ResourceTexture::LoadInMemory()
 {
     TextureData data;
-    if (!LoadTextureFile(libraryPath, data)) return false;
+    if (!TextureImporter::Load(libraryPath, data)) return false;
     id = UploadTexture(data);
     width = data.width;
     height = data.height;

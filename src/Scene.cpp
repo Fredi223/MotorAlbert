@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <chrono>
 
 #include "Geometry.h"
 #include "Logger.h"
@@ -140,13 +141,17 @@ static void BuildNode(Scene& scene, const ModelNodeData& node, GameObject& go)
 
 GameObject* Scene::InstantiateModel(uint64_t modelUid, ResourceManager& resources)
 {
+    // Tiempo de cargar el modelo del formato propio (el .model y las mallas y texturas que no estuvieran ya
+    // cargadas), para compararlo con el de importar el FBX que sale en la Consola.
+    const auto start = std::chrono::steady_clock::now();
     // El modelo (su arbol de nodos) solo hace falta mientras se crean los GameObjects: se pide y se suelta.
     auto* model = static_cast<ResourceModel*>(resources.RequestResource(modelUid, Resource::Type::Model));
     if (!model) return nullptr;
 
     GameObject* modelRoot = CreateEmpty(model->root.name);
     BuildNode(*this, model->root, *modelRoot);
-    Console::LogInfo("Modelo instanciado: %s", model->root.name.c_str());
+    Console::LogInfo("Modelo %s cargado desde Library e instanciado en %.1f ms", model->root.name.c_str(),
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
     resources.ReleaseResource(modelUid);
     RebuildOctree();
     return modelRoot;

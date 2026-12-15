@@ -7,10 +7,9 @@
 #include <vector>
 #include <glad/glad.h>
 
-#include "LibraryFormat.h"
-#include "ModuleModelLoader.h"   // ModelImportOptions
+#include "ModelImporter.h"   // ModelImportOptions
 #include "Resource.h"
-#include "TextureLoader.h"   // TextureImportOptions
+#include "Texture.h"   // TextureImportOptions
 
 // Gestor de recursos del motor: importa los assets de Assets/ al formato propio de Library/ y carga
 // los recursos desde ahi, una sola vez cada uno aunque los usen muchos GameObjects.
