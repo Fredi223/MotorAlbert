@@ -99,12 +99,6 @@ int main(int, char*[])   // SDL exige esta firma; los argumentos no se usan
     Renderer renderer;
     renderer.Init(1280, 720);
 
-    // La escena empieza vacia; RebuildOctree recalcula los limites del octree cada vez que se
-    // anade algo (la escena Street inicial, drag & drop o una primitiva).
-    Scene scene;
-    UndoHistory history;
-    Simulation simulation;
-
     // Assets/ vive junto al ejecutable (CMake la copia ahi al compilar) y Library/ se crea a su lado:
     // asi funciona igual desde build/ que desde la carpeta de entrega. Init importa lo que falte.
     ResourceManager resources;
@@ -112,6 +106,13 @@ int main(int, char*[])   // SDL exige esta firma; los argumentos no se usan
         const char* basePath = SDL_GetBasePath();
         resources.Init(basePath ? basePath : "");
     }
+
+    // La escena empieza vacia; RebuildOctree recalcula los limites del octree cada vez que se
+    // anade algo (la escena Street inicial, drag & drop o una primitiva). Se crea despues del gestor de
+    // recursos: al destruirse, sus componentes aun pueden soltar sus recursos.
+    Scene scene;
+    UndoHistory history;
+    Simulation simulation;
 
     // La escena Street (la pide la guia de la entrega 2) se instancia al arrancar, desde Library.
     if (const uint64_t street = resources.FindByAssetPath("Street/Street environment_V01.FBX"))
@@ -144,11 +145,12 @@ int main(int, char*[])   // SDL exige esta firma; los argumentos no se usan
     // ========================================================
     Console::LogInfo("Saliendo del bucle principal");
 
-    // Las mallas y texturas se descargan con su ultima referencia (escena y snapshots del undo): antes de destruir el contexto.
+    // Las mallas y texturas se descargan con su ultima referencia (escena, snapshots del undo y editor):
+    // antes de destruir el contexto. Shutdown comprueba que todos los recursos han quedado a 0.
     scene.Clear();
     history.Clear();
-
     editor.Shutdown();
+    resources.Shutdown();
     renderer.Shutdown();
 
     SDL_GL_DestroyContext(context);

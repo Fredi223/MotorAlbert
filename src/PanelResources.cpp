@@ -13,13 +13,14 @@ void Editor::DrawResources()
     ImGui::Begin("Resources", &showResources);
 
     size_t meshes = 0, textures = 0, models = 0, loadedMeshes = 0, loadedTextures = 0;
-    for (const auto& [uid, e] : resources.Entries())
+    for (const auto& [uid, resource] : resources.Entries())
     {
+        const Resource& e = *resource;
         switch (e.type)
         {
-        case ResourceType::Mesh:    ++meshes; loadedMeshes += e.IsLoaded(); break;
-        case ResourceType::Texture: ++textures; loadedTextures += e.IsLoaded(); break;
-        case ResourceType::Model:   ++models; break;
+        case Resource::Type::Mesh:    ++meshes; loadedMeshes += e.IsLoadedToMemory(); break;
+        case Resource::Type::Texture: ++textures; loadedTextures += e.IsLoadedToMemory(); break;
+        case Resource::Type::Model:   ++models; break;
         }
     }
     ImGui::Text("En memoria: %zu/%zu mallas, %zu/%zu texturas | %zu modelos importados",
@@ -44,22 +45,23 @@ void Editor::DrawResources()
         ImGui::TableSetupColumn("Library", ImGuiTableColumnFlags_WidthFixed, width("importado"));
         ImGui::TableHeadersRow();
 
-        for (const auto& [uid, e] : resources.Entries())
+        for (const auto& [uid, resource] : resources.Entries())
         {
+            const Resource& e = *resource;
             // Los modelos no se quedan en memoria (solo se leen al instanciarlos): no tienen referencias.
-            const bool isModel = e.type == ResourceType::Model;
-            if (onlyLoadedResources && !e.IsLoaded()) continue;
+            const bool isModel = e.type == Resource::Type::Model;
+            if (onlyLoadedResources && !e.IsLoadedToMemory()) continue;
 
             ImGui::TableNextRow();
             ImGui::PushID(&e);
 
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(isModel ? "Model" : e.type == ResourceType::Mesh ? "Mesh" : "Texture");
+            ImGui::TextUnformatted(isModel ? "Model" : e.type == Resource::Type::Mesh ? "Mesh" : "Texture");
 
             ImGui::TableNextColumn();
-            if (e.IsLoaded()) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 1.0f, 0.5f, 1.0f));
+            if (e.IsLoadedToMemory()) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 1.0f, 0.5f, 1.0f));
             ImGui::Selectable(e.name.c_str(), false, ImGuiSelectableFlags_SpanAllColumns);
-            if (e.IsLoaded()) ImGui::PopStyleColor();
+            if (e.IsLoadedToMemory()) ImGui::PopStyleColor();
             if (!isModel && ImGui::BeginDragDropSource())
             {
                 ImGui::SetDragDropPayload(DND_RESOURCE, &e.uid, sizeof(e.uid));
@@ -71,7 +73,7 @@ void Editor::DrawResources()
 
             ImGui::TableNextColumn();
             if (isModel) ImGui::TextDisabled("-");
-            else if (e.IsLoaded()) ImGui::Text("%ld", e.RefCount());
+            else if (e.IsLoadedToMemory()) ImGui::Text("%u", e.referenceCount);
             else ImGui::TextDisabled("0");
 
             ImGui::TableNextColumn();

@@ -52,7 +52,7 @@ bool Editor::LoadScene(const std::string& assetPath)
     if (!simulation.IsStopped()) { Console::LogError("Para la simulacion (Stop) antes de abrir otra escena"); return false; }
     const fs::path file = ResourceManager::PathFromUtf8(resources.AssetsDir()) / ResourceManager::PathFromUtf8(assetPath);
     selectedObject = nullptr;   // si falla la escena no cambia, pero sin seleccion nunca hay un puntero colgando
-    if (!SceneSerializer::LoadFromFile(file, scene, resources)) return false;
+    if (!SceneSerializer::LoadFromFile(file, scene)) return false;
 
     // Los snapshots son de la escena anterior: se sueltan (y con ellos sus recursos) y se empieza de cero.
     history.Clear();

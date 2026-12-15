@@ -377,11 +377,3 @@ Model LoadModel(const std::string& path, const ModelImportOptions& options)
     ProcessNode(scene->mRootNode, { scene, !options.ignoreCameras, !options.ignoreLights }, model.root);
     return model;
 }
-
-MeshPtr MakeSharedMesh(Mesh&& mesh)
-{
-    return MeshPtr(new Mesh(std::move(mesh)), [](Mesh* m) {
-        m->Destroy();
-        delete m;
-    });
-}

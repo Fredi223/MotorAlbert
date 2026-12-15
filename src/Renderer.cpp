@@ -329,18 +329,18 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
 
             // Offset proporcional al AABB local de la malla (no un valor fijo),
             // para que se vea razonable tanto en un modelo diminuto como en uno enorme.
-            float localDiag = glm::length(meshComp->mesh->aabbMax - meshComp->mesh->aabbMin);
+            float localDiag = glm::length(meshComp->GetMesh()->data.aabbMax - meshComp->GetMesh()->data.aabbMin);
             glUniform1f(normalULengthLoc, localDiag * NORMAL_LENGTH_PERCENT);
 
             if (drawNormalsForThis)
             {
                 glUniform3f(normalUColorLoc, 0.0f, 1.0f, 0.0f);
-                meshComp->mesh->DrawNormals();
+                meshComp->GetMesh()->data.DrawNormals();
             }
             if (drawFaceNormalsForThis)
             {
                 glUniform3f(normalUColorLoc, 1.0f, 0.2f, 1.0f);
-                meshComp->mesh->DrawFaceNormals();
+                meshComp->GetMesh()->data.DrawFaceNormals();
             }
             glUseProgram(shaderProgram);
         }

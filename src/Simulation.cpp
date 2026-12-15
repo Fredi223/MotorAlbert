@@ -33,11 +33,11 @@ void Simulation::Pause()
     Console::LogInfo("Pause (t = %.2f s)", gameTime);
 }
 
-bool Simulation::Stop(Scene& scene, ResourceManager& resources)
+bool Simulation::Stop(Scene& scene)
 {
     if (state == State::Stopped) return true;
     const nlohmann::json saved = nlohmann::json::parse(savedScene, nullptr, false);
-    if (saved.is_discarded() || !SceneSerializer::FromJson(saved, scene, resources))
+    if (saved.is_discarded() || !SceneSerializer::FromJson(saved, scene))
     {
         Console::LogError("Stop: no se pudo restaurar la escena guardada al pulsar Play");
         return false;

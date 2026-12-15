@@ -8,7 +8,6 @@
 #include <glm/glm.hpp>
 
 struct Mesh {
-    uint64_t uid = 0;          // UID del recurso (0 = malla suelta, sin pasar por el ResourceManager)
     glm::vec3 aabbMin{ 0.0f }; // AABB local, lo calcula SetupMesh
     glm::vec3 aabbMax{ 0.0f };
     GLuint VAO = 0;
@@ -34,11 +33,6 @@ struct Mesh {
     void DrawFaceNormals() const;
     void Destroy();
 };
-
-// Malla compartida: la poseen los GameObject que la usan (duplicados incluidos) y los snapshots del
-// undo. Sus buffers de GPU se liberan cuando la suelta el ultimo (MakeSharedMesh pone ese deleter).
-using MeshPtr = std::shared_ptr<Mesh>;
-MeshPtr MakeSharedMesh(Mesh&& mesh);
 
 // Opciones de importado de un modelo (FBX), guardadas en su .meta ("import"). La escala y los ejes se
 // aplican en la raiz del .model (no en las mallas): reimportar con otros valores no cambia los .mesh.

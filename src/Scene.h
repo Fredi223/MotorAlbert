@@ -57,7 +57,8 @@ public:
     GameObject* CreateEmpty(const std::string& name, GameObject* parent = nullptr);
 
     // Crea un GameObject de primer nivel con una malla (una primitiva) y un material sin textura.
-    GameObject* AddPrimitive(const char* name, MeshPtr mesh);
+    // meshUid es el UID de la malla en el ResourceManager. nullptr si no se puede cargar.
+    GameObject* AddPrimitive(const char* name, uint64_t meshUid);
 
     // Copia el objeto con toda su rama justo detras del original (comparten mallas y texturas).
     // Devuelve la copia.

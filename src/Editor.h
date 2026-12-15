@@ -21,6 +21,7 @@ class Scene;
 class Simulation;
 class UndoHistory;
 class GameObject;
+class ResourceTexture;
 
 // Editor del motor: la interfaz de ImGui (menu, paneles, viewport), la camara del editor, la
 // seleccion y el input. Usa el motor (Scene, Renderer, FrameTiming) pero el motor no sabe nada de el.
@@ -104,6 +105,10 @@ private:
     // Apply, que reimporta, y Revert). En PanelInspector.cpp.
     void DrawAssetInspector();
     void DrawModelAssetInspector(uint64_t modelUid);
+    // Cambia la textura de la vista previa: suelta la anterior y pide la nueva (0 = ninguna).
+    void SetAssetPreview(uint64_t textureUid);
+    // Suelta las texturas de las miniaturas del panel Assets.
+    void ClearThumbnails();
     void DrawConfiguration();
     void DrawResources();
     void DrawAssets();
@@ -237,10 +242,10 @@ private:
     std::string importEditFor;   // asset cuyas opciones se estan editando (si cambia, se vuelven a leer)
     TextureImportOptions textureImportEdit, textureImportSaved;
     ModelImportOptions modelImportEdit, modelImportSaved;
-    std::shared_ptr<Texture> assetPreview;   // la textura del asset inspeccionado (una referencia)
+    ResourceTexture* assetPreview = nullptr;   // la textura del asset inspeccionado (una referencia, ver SetAssetPreview)
     // Miniaturas de las texturas de la carpeta actual. Retienen la textura (una referencia), asi que se
     // vacian al cambiar de carpeta, al refrescar y al borrar.
-    std::map<uint64_t, std::shared_ptr<Texture>> thumbnails;
+    std::map<uint64_t, ResourceTexture*> thumbnails;   // se vacian con ClearThumbnails, que suelta las referencias
     std::string assetToDelete;    // pendiente de confirmar en el popup
     int assetToDeleteFiles = 0, assetToDeleteImported = 0;   // si es una carpeta
     bool openDeleteAssetPopup = false;

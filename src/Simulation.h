@@ -2,7 +2,6 @@
 #include <cstdint>
 #include <string>
 
-class ResourceManager;
 class Scene;
 
 // Play / Pause / Stop de la escena.
@@ -25,7 +24,7 @@ public:
     void Play(const Scene& scene);
     void Pause();
     // Restaura la escena guardada al pulsar Play. false si no se pudo (la escena se queda como esta).
-    bool Stop(Scene& scene, ResourceManager& resources);
+    bool Stop(Scene& scene);
     // En pausa: el siguiente Tick avanza un frame (de STEP_SECONDS).
     void Step() { stepRequested = true; }
 

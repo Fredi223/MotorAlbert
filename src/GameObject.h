@@ -13,6 +13,8 @@
 #include "ComponentMesh.h"
 #include "ComponentRotator.h"
 #include "ComponentTransform.h"
+#include "ResourceMesh.h"
+#include "ResourceTexture.h"
 #include "Uid.h"
 
 // Nodo de la escena: un nombre, una lista de componentes y sus hijos.

@@ -90,13 +90,13 @@ bool GameObject::SameData(const GameObject& other) const
 const ComponentMesh* GameObject::ActiveMesh() const
 {
     const auto* m = static_cast<const ComponentMesh*>(GetComponent(Component::Type::Mesh));
-    return (m && m->active && m->mesh) ? m : nullptr;
+    return (m && m->active && m->GetMesh()) ? m : nullptr;
 }
 
 GLuint GameObject::ActiveTexture() const
 {
     const auto* mat = static_cast<const ComponentMaterial*>(GetComponent(Component::Type::Material));
-    return (mat && mat->active && mat->texture) ? mat->texture->id : 0;
+    return (mat && mat->active && mat->GetTexture()) ? mat->GetTexture()->id : 0;
 }
 
 glm::vec3 GameObject::ActiveColor() const
@@ -137,7 +137,7 @@ void GameObject::UpdateWorld(const glm::mat4& parentWorld)
     }
 
     // AABB de mundo: el que envuelve las 8 esquinas del AABB local ya transformadas.
-    const Mesh& mesh = *m->mesh;
+    const Mesh& mesh = m->GetMesh()->data;
     glm::vec3 minB(FLT_MAX), maxB(-FLT_MAX);
     for (int i = 0; i < 8; ++i)
     {
@@ -157,7 +157,7 @@ void GameObject::Draw(GLint uModelLoc) const
     const ComponentMesh* m = ActiveMesh();
     if (!m) return;
     glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, glm::value_ptr(worldMatrix));
-    m->mesh->Draw();
+    m->GetMesh()->data.Draw();
 }
 
 static void GrowHierarchyAABB(const GameObject& go, glm::vec3& minB, glm::vec3& maxB, bool& any)

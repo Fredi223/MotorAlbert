@@ -9,6 +9,7 @@
 #include "imgui.h"
 #include "Logger.h"
 #include "ResourceManager.h"
+#include "ResourceTexture.h"
 #include "Scene.h"
 #include "UndoHistory.h"
 
@@ -37,9 +38,9 @@ namespace
         if (node.isDirectory) return ICON_FOLDER;
         if (IsScene(node.assetPath)) return ICON_SCENE;
         uid = resources.FindByAssetPath(node.assetPath);
-        const ResourceManager::Entry* e = uid ? resources.Find(uid) : nullptr;
+        const Resource* e = uid ? resources.Find(uid) : nullptr;
         if (!e) return ICON_UNKNOWN;   // formato no soportado o que no se pudo importar
-        return e->type == ResourceType::Model ? ICON_MODEL : ICON_TEXTURE;
+        return e->type == Resource::Type::Model ? ICON_MODEL : ICON_TEXTURE;
     }
 
     // a es b o esta dentro de b ("Street/x.png" esta dentro de "Street").
@@ -142,7 +143,7 @@ namespace
     }
 
     // Origen de drag & drop de un recurso hacia el Inspector (mallas y texturas) o el Viewport.
-    void ResourceDragSource(const ResourceManager::Entry& e)
+    void ResourceDragSource(const Resource& e)
     {
         if (ImGui::BeginDragDropSource())
         {
@@ -165,7 +166,7 @@ void Editor::RebuildAssetTree()
     if (!FindAssetNode(currentFolder))
     {
         currentFolder.clear();
-        thumbnails.clear();
+        ClearThumbnails();
     }
     if (!selectedAsset.empty() && !FindAssetNode(selectedAsset)) selectedAsset.clear();
 }
@@ -281,8 +282,9 @@ bool Editor::DrawAssetTile(const char* id, const std::string& label, int icon, u
     {
         // La miniatura es la textura de Library (se queda en el cache mientras se vea esta carpeta).
         auto it = thumbnails.find(textureUid);
-        if (it == thumbnails.end()) it = thumbnails.emplace(textureUid, resources.GetTexture(textureUid)).first;
-        if (const std::shared_ptr<Texture>& tex = it->second; tex && tex->id && tex->width && tex->height)
+        if (it == thumbnails.end())
+            it = thumbnails.emplace(textureUid, static_cast<ResourceTexture*>(resources.RequestResource(textureUid, Resource::Type::Texture))).first;
+        if (const ResourceTexture* tex = it->second; tex && tex->id && tex->width && tex->height)
         {
             // Con su proporcion, centrada en el cuadrado. En Library esta volteada para OpenGL (v hacia arriba).
             const float aspect = float(tex->width) / float(tex->height);
@@ -318,9 +320,10 @@ void Editor::DrawAssetGrid()
     if (!folder->isDirectory)
     {
         // Dentro de un FBX: sus mallas, para arrastrarlas al campo Mesh del Inspector.
-        for (const auto& [meshUid, meshEntry] : resources.Entries())
+        for (const auto& [meshUid, meshResource] : resources.Entries())
         {
-            if (meshEntry.type != ResourceType::Mesh || meshEntry.assetPath != folder->assetPath) continue;
+            const Resource& meshEntry = *meshResource;
+            if (meshEntry.type != Resource::Type::Mesh || meshEntry.assetPath != folder->assetPath) continue;
             const std::string meshName = meshEntry.name.substr(std::min(meshEntry.name.size(), folder->assetPath.size() + 1));
             ImGui::PushID(&meshEntry);
             DrawAssetTile("tile", meshName, ICON_MESH, 0, false);
@@ -348,7 +351,7 @@ void Editor::DrawAssetGrid()
         if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             ActivateAsset(node);
 
-        if (const ResourceManager::Entry* entry = uid ? resources.Find(uid) : nullptr)
+        if (const Resource* entry = uid ? resources.Find(uid) : nullptr)
             ResourceDragSource(*entry);
 
         switch (icon)
@@ -424,9 +427,16 @@ void Editor::DrawAssetContextMenu(const AssetNode& node)
     if (ImGui::MenuItem("Delete...")) RequestDeleteAsset(node);
 }
 
+void Editor::ClearThumbnails()
+{
+    for (const auto& [uid, tex] : thumbnails)
+        if (tex) resources.ReleaseResource(uid);
+    thumbnails.clear();
+}
+
 void Editor::RefreshAssets()
 {
-    thumbnails.clear();
+    ClearThumbnails();
     // Importa lo que se haya copiado a Assets/ desde fuera del motor y olvida lo que se haya borrado.
     ReleaseRemovedResources(resources.ImportAll());
     assetTreeDirty = true;
@@ -443,7 +453,7 @@ void Editor::RequestDeleteAsset(const AssetNode& node)
 void Editor::DeleteAsset(const std::string& assetPath)
 {
     if (assetPath.empty()) return;   // la raiz Assets/ no se borra
-    thumbnails.clear();              // sueltan sus texturas: si se borran, que se descarguen
+    ClearThumbnails();              // sueltan sus texturas: si se borran, que se descarguen
 
     // Una carpeta se borra archivo a archivo (cada uno con su .meta y sus recursos de Library) y luego
     // entera, con las subcarpetas y lo que quede.
@@ -488,14 +498,14 @@ void Editor::ReleaseRemovedResources(const std::vector<uint64_t>& removed)
     // Los GameObjects que usaban sus mallas o texturas se quedan sin ellas (la checker / sin malla).
     int unhooked = 0;
     scene.ForEach([&](GameObject& go) {
-        if (auto* mesh = static_cast<ComponentMesh*>(go.GetComponent(Component::Type::Mesh)); mesh && mesh->mesh && gone.count(mesh->mesh->uid))
+        if (auto* mesh = static_cast<ComponentMesh*>(go.GetComponent(Component::Type::Mesh)); mesh && gone.count(mesh->GetMeshUid()))
         {
-            mesh->mesh.reset();
+            mesh->SetMesh(0);
             ++unhooked;
         }
-        if (auto* mat = static_cast<ComponentMaterial*>(go.GetComponent(Component::Type::Material)); mat && mat->texture && gone.count(mat->texture->uid))
+        if (auto* mat = static_cast<ComponentMaterial*>(go.GetComponent(Component::Type::Material)); mat && gone.count(mat->GetTextureUid()))
         {
-            mat->texture.reset();
+            mat->SetTexture(0);
             ++unhooked;
         }
     });
@@ -637,7 +647,7 @@ void Editor::DrawAssets()
         if (folderToOpen != currentFolder)
         {
             currentFolder = folderToOpen;
-            thumbnails.clear();
+            ClearThumbnails();
             selectedAsset.clear();
         }
         revealFolder = true;

@@ -183,9 +183,11 @@ Además de lo que pide la entrega:
   importado (`"import"`) y, en los FBX, los UIDs de sus mallas. Al arrancar se importa lo que no tiene `.meta`, lo que ha cambiado y lo
   que falta en `Library/`. Si se borra `Library/`, se regenera con los mismos UIDs, así que
   las escenas guardadas siguen funcionando.
-- **Conteo de referencias**: los componentes guardan un `shared_ptr` al recurso y el gestor
-  un `weak_ptr`; las referencias son el `use_count`. Un recurso se carga de `Library/` con su
-  primera referencia y se descarga de la GPU con la última (la consola lo indica). El panel
+- **Conteo de referencias**: cada recurso es una clase (`ResourceMesh`, `ResourceTexture`,
+  `ResourceModel`, que heredan de `Resource`) con su `referenceCount`. Los componentes lo piden con
+  `RequestResource(uid)` y lo sueltan con `ReleaseResource(uid)` (al cambiarlo o al destruirse). Un
+  recurso se carga de `Library/` con su primera referencia y se descarga de la GPU con la última (la
+  consola lo indica; al salir comprueba que todos han quedado a 0). El panel
   Resources lo muestra; las referencias incluyen los pasos del historial de deshacer.
 - **Escena**: cada GameObject es dueño de sus hijos (`unique_ptr`) y tiene un UID de 64
   bits. En los archivos solo se guardan UIDs, nunca punteros. El transform es local y la

@@ -35,7 +35,7 @@ namespace
         case Component::Type::Mesh:
         {
             const auto& mesh = static_cast<const ComponentMesh&>(c);
-            j["mesh"] = mesh.mesh ? mesh.mesh->uid : 0;
+            j["mesh"] = mesh.GetMeshUid();
             j["normalsMode"] = static_cast<int>(mesh.normalsMode);
             j["showFaceNormals"] = mesh.showFaceNormals;
             break;
@@ -43,7 +43,7 @@ namespace
         case Component::Type::Material:
         {
             const auto& material = static_cast<const ComponentMaterial&>(c);
-            j["texture"] = material.texture ? material.texture->uid : 0;
+            j["texture"] = material.GetTextureUid();
             j["color"] = Vec3ToJson(material.color);
             break;
         }
@@ -65,7 +65,7 @@ namespace
     }
 
     // Anade a go el componente descrito en j. Los recursos que falten se avisan y el componente queda vacio.
-    void ComponentFromJson(const json& j, GameObject& go, ResourceManager& resources)
+    void ComponentFromJson(const json& j, GameObject& go)
     {
         const std::string type = j.at("type").get<std::string>();
         Component* added = nullptr;
@@ -75,8 +75,8 @@ namespace
             auto& mesh = *static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh));
             if (const uint64_t uid = j.value("mesh", uint64_t{ 0 }))
             {
-                mesh.mesh = resources.GetMesh(uid);
-                if (!mesh.mesh) Console::LogError("Escena: %s usa una malla que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
+                mesh.SetMesh(uid);
+                if (!mesh.GetMesh()) Console::LogError("Escena: %s usa una malla que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
             }
             const int mode = j.value("normalsMode", 0);
             mesh.normalsMode = (mode >= 0 && mode <= ComponentMesh::NM_ForceOff) ? static_cast<ComponentMesh::NormalsMode>(mode) : ComponentMesh::NM_UseGlobal;
@@ -88,8 +88,8 @@ namespace
             auto& material = *static_cast<ComponentMaterial*>(go.CreateComponent(Component::Type::Material));
             if (const uint64_t uid = j.value("texture", uint64_t{ 0 }))
             {
-                material.texture = resources.GetTexture(uid);
-                if (!material.texture) Console::LogError("Escena: %s usa una textura que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
+                material.SetTexture(uid);
+                if (!material.GetTexture()) Console::LogError("Escena: %s usa una textura que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
             }
             material.color = glm::clamp(Vec3FromJson(j.value("color", json()), glm::vec3(1.0f)), 0.0f, 1.0f);
             added = &material;
@@ -142,7 +142,7 @@ json SceneSerializer::ToJson(const Scene& scene)
     return { { "version", SCENE_VERSION }, { "gameObjects", std::move(objects) } };
 }
 
-bool SceneSerializer::FromJson(const json& data, Scene& scene, ResourceManager& resources)
+bool SceneSerializer::FromJson(const json& data, Scene& scene)
 {
     // Primero se construyen los objetos aparte; la escena solo se toca si todo el JSON es valido.
     // Asi tambien se reutilizan los recursos que la escena actual ya tiene cargados (no se descargan
@@ -176,7 +176,7 @@ bool SceneSerializer::FromJson(const json& data, Scene& scene, ResourceManager& 
             go->transform->scale = Vec3FromJson(t.value("scale", json()), glm::vec3(1.0f));
 
             for (const json& c : j.value("components", json::array()))
-                ComponentFromJson(c, *go, resources);
+                ComponentFromJson(c, *go);
 
             loaded.push_back({ std::move(go), j.value("parent", uint64_t{ 0 }) });
         }
@@ -222,7 +222,7 @@ bool SceneSerializer::SaveToFile(const Scene& scene, const std::filesystem::path
     return static_cast<bool>(out);
 }
 
-bool SceneSerializer::LoadFromFile(const std::filesystem::path& file, Scene& scene, ResourceManager& resources)
+bool SceneSerializer::LoadFromFile(const std::filesystem::path& file, Scene& scene)
 {
     std::ifstream in(file, std::ios::binary);
     if (!in)
@@ -236,5 +236,5 @@ bool SceneSerializer::LoadFromFile(const std::filesystem::path& file, Scene& sce
         Console::LogError("La escena no es un JSON valido: %s", ResourceManager::PathToUtf8(file).c_str());
         return false;
     }
-    return FromJson(data, scene, resources);
+    return FromJson(data, scene);
 }

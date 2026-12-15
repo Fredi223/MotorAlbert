@@ -10,9 +10,10 @@ class Scene;
 // Undo/Redo del editor por snapshots de la escena.
 //
 // Un snapshot es la lista de los GameObject en preorden (cada padre antes que sus hijos), con sus
-// datos (una copia del GameObject sin hijos) y el UID de su padre: con eso se reconstruye el arbol tal cual. Las mallas
-// y texturas son recursos compartidos (shared_ptr): el snapshot mantiene vivos los de un objeto
-// borrado (cuentan como referencias) y deshacer solo los vuelve a enlazar, sin cargarlos otra vez.
+// datos (una copia del GameObject sin hijos) y el UID de su padre: con eso se reconstruye el arbol tal cual.
+// Sus componentes Mesh y Material tienen pedidas sus mallas y texturas al ResourceManager, asi que el
+// snapshot mantiene cargadas las de un objeto borrado (cuentan como referencias) y deshacer no las vuelve
+// a cargar.
 // La seleccion se guarda por UID.
 class UndoHistory
 {

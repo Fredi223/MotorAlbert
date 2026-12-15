@@ -10,6 +10,8 @@
 #include "Logger.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
+#include "ResourceMesh.h"
+#include "ResourceTexture.h"
 #include "Scene.h"
 
 // UI de cada componente. Viven aqui (en el editor) y no en los componentes para que el motor no
@@ -61,13 +63,13 @@ bool Editor::DrawTransform(GameObject& go)
 // Nombre del recurso para mostrarlo en el Inspector.
 static const char* ResourceName(const ResourceManager& resources, uint64_t uid)
 {
-    const ResourceManager::Entry* e = resources.Find(uid);
+    const Resource* e = resources.Find(uid);
     return e ? e->name.c_str() : "<sin recurso>";
 }
 
 // Desplegable con los recursos de un tipo, que ademas acepta un recurso arrastrado (desde el panel
 // Resources o Assets). Devuelve true si se ha elegido otro; chosen = su UID (0 = ninguno).
-static bool ResourcePicker(const char* label, ResourceType type, uint64_t current,
+static bool ResourcePicker(const char* label, Resource::Type type, uint64_t current,
     const ResourceManager& resources, uint64_t& chosen)
 {
     bool picked = false;
@@ -75,13 +77,14 @@ static bool ResourcePicker(const char* label, ResourceType type, uint64_t curren
     if (ImGui::BeginCombo(label, preview, ImGuiComboFlags_HeightLarge))
     {
         if (ImGui::Selectable("<none>", current == 0)) { chosen = 0; picked = true; }
-        for (const auto& [uid, entry] : resources.Entries())
+        for (const auto& [uid, resource] : resources.Entries())
         {
+            const Resource& entry = *resource;
             if (entry.type != type) continue;
             ImGui::PushID(&entry);
             // Los cargados en memoria se marcan con sus referencias.
-            const std::string text = entry.IsLoaded()
-                ? entry.name + "  [" + std::to_string(entry.RefCount()) + " refs]"
+            const std::string text = entry.IsLoadedToMemory()
+                ? entry.name + "  [" + std::to_string(entry.referenceCount) + " refs]"
                 : entry.name;
             if (ImGui::Selectable(text.c_str(), uid == current)) { chosen = uid; picked = true; }
             if (uid == current) ImGui::SetItemDefaultFocus();
@@ -95,9 +98,9 @@ static bool ResourcePicker(const char* label, ResourceType type, uint64_t curren
         {
             uint64_t uid = 0;
             std::memcpy(&uid, payload->Data, sizeof(uid));
-            const ResourceManager::Entry* e = resources.Find(uid);
+            const Resource* e = resources.Find(uid);
             if (e && e->type == type) { chosen = uid; picked = true; }
-            else Console::LogError("Ese recurso no es de tipo %s", type == ResourceType::Mesh ? "malla" : "textura");
+            else Console::LogError("Ese recurso no es de tipo %s", type == Resource::Type::Mesh ? "malla" : "textura");
         }
         ImGui::EndDragDropTarget();
     }
@@ -109,21 +112,22 @@ static bool DrawMesh(ComponentMesh& comp, const GameObject& go, const Renderer& 
 {
     bool changed = false;
     uint64_t chosen = 0;
-    if (ResourcePicker("Mesh", ResourceType::Mesh, comp.mesh ? comp.mesh->uid : 0, resources, chosen))
+    if (ResourcePicker("Mesh", Resource::Type::Mesh, comp.GetMeshUid(), resources, chosen))
     {
-        comp.mesh = chosen ? resources.GetMesh(chosen) : nullptr;   // la anterior se descarga si era su ultima referencia
+        comp.SetMesh(chosen);   // la anterior se descarga si era su ultima referencia
         Console::LogInfo("Malla de %s: %s", go.name.c_str(), chosen ? ResourceName(resources, chosen) : "<none>");
         changed = true;
     }
 
-    if (!comp.mesh)
+    if (!comp.GetMesh())
     {
         ImGui::TextDisabled("Sin malla asignada");
         return changed;
     }
 
-    const Mesh& mesh = *comp.mesh;
-    ImGui::TextDisabled("UID %llu | refs: %ld", (unsigned long long)mesh.uid, comp.mesh.use_count());
+    const ResourceMesh& resource = *comp.GetMesh();
+    const Mesh& mesh = resource.data;
+    ImGui::TextDisabled("UID %llu | refs: %u", (unsigned long long)resource.uid, resource.referenceCount);
     ImGui::Text("Vertices: %u | Indices: %u", mesh.vertexCount, mesh.indexCount);
 
     static const char* normalsModes[] = { "Use Global", "Force On", "Force Off" };
@@ -142,23 +146,23 @@ static bool DrawMesh(ComponentMesh& comp, const GameObject& go, const Renderer& 
 static void DrawMaterial(ComponentMaterial& comp, const GameObject& go, ResourceManager& resources)
 {
     uint64_t chosen = 0;
-    if (ResourcePicker("Texture", ResourceType::Texture, comp.texture ? comp.texture->uid : 0, resources, chosen))
+    if (ResourcePicker("Texture", Resource::Type::Texture, comp.GetTextureUid(), resources, chosen))
     {
-        comp.texture = chosen ? resources.GetTexture(chosen) : nullptr;   // la anterior se descarga si era su ultima referencia
+        comp.SetTexture(chosen);   // la anterior se descarga si era su ultima referencia
         Console::LogInfo("Textura de %s: %s", go.name.c_str(), chosen ? ResourceName(resources, chosen) : "<none>");
     }
 
     ImGui::ColorEdit3("Color", &comp.color.x);
 
-    if (!comp.texture)
+    if (!comp.GetTexture())
     {
         ImGui::TextDisabled(comp.color == glm::vec3(1.0f) ? "Sin textura y color blanco: se dibuja la checker"
                                                           : "Sin textura: se dibuja el color liso");
         return;
     }
 
-    const Texture& tex = *comp.texture;
-    ImGui::TextDisabled("UID %llu | refs: %ld | GL id %u", (unsigned long long)tex.uid, comp.texture.use_count(), tex.id);
+    const ResourceTexture& tex = *comp.GetTexture();
+    ImGui::TextDisabled("UID %llu | refs: %u | GL id %u", (unsigned long long)tex.uid, tex.referenceCount, tex.id);
     static const char* formats[] = { "RGBA8", "DXT1", "DXT3", "DXT5" };
     ImGui::Text("Size: %u x %u (%s)", tex.width, tex.height, formats[static_cast<int>(tex.format)]);
     ImGui::Image((ImTextureID)(intptr_t)tex.id, ImVec2(128, 128), ImVec2(0, 1), ImVec2(1, 0));
@@ -211,7 +215,7 @@ void Editor::DrawInspector()
         return;
     }
     // Sin asset en el Inspector: se sueltan su vista previa y sus opciones sin aplicar.
-    assetPreview.reset();
+    SetAssetPreview(0);
     importEditFor.clear();
 
     if (!selectedObject)
@@ -313,6 +317,14 @@ void Editor::DrawInspector()
 
 // --- Inspector de un asset (seleccionado en el panel Assets) ---
 
+void Editor::SetAssetPreview(uint64_t textureUid)
+{
+    ResourceTexture* newPreview = textureUid
+        ? static_cast<ResourceTexture*>(resources.RequestResource(textureUid, Resource::Type::Texture)) : nullptr;
+    if (assetPreview) resources.ReleaseResource(assetPreview->uid);
+    assetPreview = newPreview;
+}
+
 static const char* TextureFormatName(TextureData::Format f)
 {
     switch (f)
@@ -341,7 +353,7 @@ void Editor::DrawAssetInspector()
         return;
     }
     const uint64_t uid = resources.FindByAssetPath(selectedAsset);
-    const ResourceManager::Entry* entry = uid ? resources.Find(uid) : nullptr;
+    const Resource* entry = uid ? resources.Find(uid) : nullptr;
 
     ImGui::Text("%s", node->name.c_str());
     ImGui::TextDisabled("Assets/%s", selectedAsset.c_str());
@@ -359,7 +371,7 @@ void Editor::DrawAssetInspector()
     }
     ImGui::TextDisabled("UID %llu", (unsigned long long)uid);
 
-    if (entry->type == ResourceType::Model)
+    if (entry->type == Resource::Type::Model)
     {
         DrawModelAssetInspector(uid);
         return;
@@ -371,13 +383,13 @@ void Editor::DrawAssetInspector()
     {
         importEditFor = selectedAsset;
         textureImportSaved = textureImportEdit = resources.GetTextureImportOptions(selectedAsset);
-        assetPreview = resources.GetTexture(uid);
+        SetAssetPreview(uid);
     }
 
     if (assetPreview)
     {
         ImGui::Text("Size: %ux%u | Format: %s", assetPreview->width, assetPreview->height, TextureFormatName(assetPreview->format));
-        ImGui::TextDisabled("refs: %ld (sin contar la vista previa)", entry->RefCount() - 1);
+        ImGui::TextDisabled("refs: %u (sin contar la vista previa)", entry->referenceCount - 1);
 
         // Vista previa con su proporcion, al ancho del panel (como mucho 256 px).
         const float side = std::min(256.0f, ImGui::GetContentRegionAvail().x);
@@ -435,19 +447,19 @@ void Editor::DrawModelAssetInspector(uint64_t modelUid)
     {
         importEditFor = selectedAsset;
         modelImportSaved = modelImportEdit = resources.GetModelImportOptions(selectedAsset);
-        assetPreview.reset();
+        SetAssetPreview(0);
     }
 
     // Lo que trae el archivo, y sus mallas con sus UIDs.
     const ResourceManager::ModelInfo info = resources.GetModelInfo(selectedAsset);
-    std::vector<const ResourceManager::Entry*> meshes;
+    std::vector<const Resource*> meshes;
     for (const auto& [meshUid, e] : resources.Entries())
-        if (e.type == ResourceType::Mesh && e.assetPath == selectedAsset) meshes.push_back(&e);
+        if (e->type == Resource::Type::Mesh && e->assetPath == selectedAsset) meshes.push_back(e.get());
     ImGui::Text("Modelo (FBX): %zu mallas, %d nodos", meshes.size(), info.nodes);
     ImGui::Text("En el archivo: %d camaras, %d luces", info.cameras, info.lights);
     if (ImGui::TreeNode("meshes", "Mallas (%zu)", meshes.size()))
     {
-        for (const ResourceManager::Entry* e : meshes)
+        for (const Resource* e : meshes)
         {
             const std::string meshName = e->name.substr(std::min(e->name.size(), selectedAsset.size() + 1));
             ImGui::BulletText("%s", meshName.c_str());

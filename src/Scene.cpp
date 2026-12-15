@@ -6,6 +6,7 @@
 #include "Geometry.h"
 #include "Logger.h"
 #include "ResourceManager.h"
+#include "ResourceModel.h"
 
 Scene::Scene()
 {
@@ -106,17 +107,17 @@ GameObject* Scene::AddChild(GameObject* parent, std::unique_ptr<GameObject> chil
 
 // Pone en go la malla y la textura de una referencia del modelo, pidiendolas al gestor (que carga
 // cada una una sola vez aunque la usen varios nodos).
-static void SetMeshOn(GameObject& go, const ModelMeshRef& ref, ResourceManager& resources)
+static void SetMeshOn(GameObject& go, const ModelMeshRef& ref)
 {
-    static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh))->mesh = resources.GetMesh(ref.meshUid);
+    static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh))->SetMesh(ref.meshUid);
     auto* material = static_cast<ComponentMaterial*>(go.CreateComponent(Component::Type::Material));
-    material->texture = ref.textureUid ? resources.GetTexture(ref.textureUid) : nullptr;
+    material->SetTexture(ref.textureUid);
     material->color = ref.color;
 }
 
 // Un nodo con una sola malla la lleva el mismo; con varias, cada una va en un hijo (un GameObject
 // tiene una malla).
-static void BuildNode(Scene& scene, const ModelNodeData& node, GameObject& go, ResourceManager& resources)
+static void BuildNode(Scene& scene, const ModelNodeData& node, GameObject& go)
 {
     go.transform->SetFromMatrix(node.transform);
     if (node.kind == NodeKind::Camera)
@@ -128,24 +129,26 @@ static void BuildNode(Scene& scene, const ModelNodeData& node, GameObject& go, R
         cam->farPlane = node.cameraFar;
     }
     if (node.meshes.size() == 1)
-        SetMeshOn(go, node.meshes[0], resources);
+        SetMeshOn(go, node.meshes[0]);
     else
         for (const ModelMeshRef& ref : node.meshes)
-            SetMeshOn(*scene.CreateEmpty(ref.name.empty() ? node.name + "_mesh" : ref.name, &go), ref, resources);
+            SetMeshOn(*scene.CreateEmpty(ref.name.empty() ? node.name + "_mesh" : ref.name, &go), ref);
 
     for (const ModelNodeData& child : node.children)
-        BuildNode(scene, child, *scene.CreateEmpty(child.name, &go), resources);
+        BuildNode(scene, child, *scene.CreateEmpty(child.name, &go));
 }
 
 GameObject* Scene::InstantiateModel(uint64_t modelUid, ResourceManager& resources)
 {
-    ModelNodeData model;
-    if (!resources.LoadModel(modelUid, model)) return nullptr;
+    // El modelo (su arbol de nodos) solo hace falta mientras se crean los GameObjects: se pide y se suelta.
+    auto* model = static_cast<ResourceModel*>(resources.RequestResource(modelUid, Resource::Type::Model));
+    if (!model) return nullptr;
 
-    GameObject* modelRoot = CreateEmpty(model.name);
-    BuildNode(*this, model, *modelRoot, resources);
+    GameObject* modelRoot = CreateEmpty(model->root.name);
+    BuildNode(*this, model->root, *modelRoot);
+    Console::LogInfo("Modelo instanciado: %s", model->root.name.c_str());
+    resources.ReleaseResource(modelUid);
     RebuildOctree();
-    Console::LogInfo("Modelo instanciado: %s", model.name.c_str());
     return modelRoot;
 }
 
@@ -157,13 +160,14 @@ GameObject* Scene::CreateEmpty(const std::string& name, GameObject* parent)
     return AddChild(parent, std::move(go));
 }
 
-GameObject* Scene::AddPrimitive(const char* name, MeshPtr mesh)
+GameObject* Scene::AddPrimitive(const char* name, uint64_t meshUid)
 {
-    if (!mesh) return nullptr;
     auto go = std::make_unique<GameObject>();
     go->uid = GenerateUID();
     go->name = name;
-    static_cast<ComponentMesh*>(go->CreateComponent(Component::Type::Mesh))->mesh = std::move(mesh);
+    auto* mesh = static_cast<ComponentMesh*>(go->CreateComponent(Component::Type::Mesh));
+    mesh->SetMesh(meshUid);
+    if (!mesh->GetMesh()) return nullptr;
     go->CreateComponent(Component::Type::Material);   // sin textura: la checker
 
     GameObject* raw = AddChild(nullptr, std::move(go));

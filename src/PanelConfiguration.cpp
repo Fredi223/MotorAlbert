@@ -11,6 +11,7 @@
 #include "Logger.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
+#include "ResourceTexture.h"
 #include "Scene.h"
 #include "SystemInfo.h"
 
@@ -97,8 +98,8 @@ void Editor::DrawConfiguration()
 
             // Las texturas cargadas (con alguna referencia) y la checker.
             std::vector<GLuint> texIds{ renderer.GetCheckerTexture() };
-            for (const auto& [uid, entry] : resources.Entries())
-                if (const TexturePtr tex = entry.texture.lock()) texIds.push_back(tex->id);
+            for (const auto& [uid, r] : resources.Entries())
+                if (r->type == Resource::Type::Texture && r->IsLoadedToMemory()) texIds.push_back(static_cast<const ResourceTexture*>(r.get())->id);
 
             // Estimacion de VRAM: RGBA8 (4 B/pixel) + ~1/3 extra de la cadena de mipmaps.
             double texBytes = 0.0;
@@ -127,7 +128,7 @@ void Editor::DrawConfiguration()
             std::vector<const Mesh*> meshes;
             scene.ForEach([&](const GameObject& o) {
                 ++objectCount;
-                if (const auto* m = static_cast<const ComponentMesh*>(o.GetComponent(Component::Type::Mesh)); m && m->mesh) meshes.push_back(m->mesh.get());
+                if (const auto* m = static_cast<const ComponentMesh*>(o.GetComponent(Component::Type::Mesh)); m && m->GetMesh()) meshes.push_back(&m->GetMesh()->data);
             });
             std::sort(meshes.begin(), meshes.end());
             meshes.erase(std::unique(meshes.begin(), meshes.end()), meshes.end());

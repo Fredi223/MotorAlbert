@@ -80,12 +80,12 @@ void Editor::DrawViewport()
         {
             uint64_t uid = 0;
             std::memcpy(&uid, payload->Data, sizeof(uid));
-            const ResourceManager::Entry* e = resources.Find(uid);
-            if (e && e->type == ResourceType::Model)
+            const Resource* e = resources.Find(uid);
+            if (e && e->type == Resource::Type::Model)
             {
                 if (GameObject* model = scene.InstantiateModel(uid, resources)) selectedObject = model;
             }
-            else if (e && e->type == ResourceType::Texture)
+            else if (e && e->type == Resource::Type::Texture)
                 AssignDroppedTexture(uid);
             else
                 Console::LogInfo("Las mallas se asignan desde el campo Mesh del Inspector");
@@ -125,7 +125,7 @@ GameObject* Editor::PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayD
         const glm::vec3 localOrigin = glm::vec3(toLocal * glm::vec4(rayOrigin, 1.0f));
         const glm::vec3 localDir = glm::vec3(toLocal * glm::vec4(rayDir, 0.0f));
         float t = 0.0f;
-        if (RayIntersectsMesh(*go->ActiveMesh()->mesh, localOrigin, localDir, t) && t < best)
+        if (RayIntersectsMesh(go->ActiveMesh()->GetMesh()->data, localOrigin, localDir, t) && t < best)
         {
             best = t;
             hit = go;

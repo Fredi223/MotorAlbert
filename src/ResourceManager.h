@@ -8,44 +8,42 @@
 #include <glad/glad.h>
 
 #include "LibraryFormat.h"
-#include "ModuleModelLoader.h"   // Mesh, MeshPtr
-#include "TextureLoader.h"
-
-enum class ResourceType { Mesh, Texture, Model };
+#include "ModuleModelLoader.h"   // ModelImportOptions
+#include "Resource.h"
+#include "TextureLoader.h"   // TextureImportOptions
 
 // Gestor de recursos del motor: importa los assets de Assets/ al formato propio de Library/ y carga
 // los recursos desde ahi, una sola vez cada uno aunque los usen muchos GameObjects.
 //
-// Conteo de referencias: el gestor guarda un weak_ptr de cada recurso cargado y quien lo usa (un
-// componente, un snapshot del undo) guarda un shared_ptr. Las referencias son el use_count: al pedir
-// un recurso sin referencias se carga desde Library (0 -> 1) y, al soltarse la ultima (1 -> 0), su
-// deleter lo descarga de la GPU. Los modelos no se quedan en memoria: solo se leen al instanciarlos.
+// Conteo de referencias (como Unity): cada recurso es un objeto Resource con su referenceCount. Quien lo
+// usa (un componente, un snapshot del undo, la vista previa del Inspector) lo pide con RequestResource y lo
+// suelta con ReleaseResource. Al pedir uno sin referencias se carga desde Library (0 -> 1) y al soltar la
+// ultima se descarga (1 -> 0). Los componentes guardan el puntero que devuelve RequestResource.
 //
 // Cada asset tiene un .meta (JSON) a su lado con su UID y la fecha del archivo importado: si se
 // borra Library/, se regenera con los mismos UIDs, y si el asset cambia, se reimporta.
 class ResourceManager
 {
 public:
-    struct Entry
-    {
-        uint64_t uid = 0;
-        ResourceType type = ResourceType::Mesh;
-        std::string name;           // para mostrar (los de un FBX: "archivo.fbx/malla")
-        std::string assetPath;      // relativa a Assets/, con '/'; vacia en los internos (primitivas)
-        std::string libraryPath;    // absoluta, UTF-8
-        std::weak_ptr<Mesh> mesh;          // si type == Mesh
-        std::weak_ptr<Texture> texture;    // si type == Texture
-
-        long RefCount() const { return type == ResourceType::Mesh ? mesh.use_count() : texture.use_count(); }
-        bool IsLoaded() const { return RefCount() > 0; }
-    };
-
     // UIDs fijos de las primitivas (internas: se generan por codigo y se guardan en Library).
     static constexpr uint64_t UID_CUBE = 1, UID_SPHERE = 2, UID_CYLINDER = 3, UID_CONE = 4, UID_PLANE = 5;
+
+    ResourceManager() = default;
+    ResourceManager(const ResourceManager&) = delete;
+    ResourceManager& operator=(const ResourceManager&) = delete;
+    ~ResourceManager();
+
+    // El gestor del motor (solo hay uno: lo crea main). Los componentes lo usan para pedir y soltar sus
+    // recursos. nullptr antes de Init y despues de destruirlo.
+    static ResourceManager* Instance() { return instance; }
 
     // baseDir: carpeta del ejecutable (UTF-8). Assets/ y Library/ van ahi. Crea Library/ si no
     // existe, genera las primitivas e importa todo Assets/.
     void Init(const std::string& baseDir);
+
+    // Al salir, con la escena y el undo ya vacios: avisa si queda algun recurso con referencias (no
+    // deberia) y lo descarga. Llamar antes de destruir el contexto de GL.
+    void Shutdown();
 
     // Recorre Assets/ e importa lo que no este importado o haya cambiado (Init y el boton Refresh).
     // Antes quita del registro (y de Library) los assets que ya no existen en disco, borrados desde
@@ -68,10 +66,11 @@ public:
     // UID del recurso principal de un asset (ruta relativa a Assets/). 0 si no esta importado.
     uint64_t FindByAssetPath(const std::string& assetPath) const;
 
-    // nullptr si el UID no existe, no es de ese tipo o su archivo de Library no se puede leer.
-    MeshPtr GetMesh(uint64_t uid);
-    TexturePtr GetTexture(uint64_t uid);
-    bool LoadModel(uint64_t uid, ModelNodeData& out) const;
+    // Pide un recurso: suma una referencia y, si no estaba en memoria, lo carga de Library. nullptr si el
+    // UID no existe, no es del tipo pedido o su archivo no se puede leer (entonces no cuenta la referencia).
+    Resource* RequestResource(uint64_t uid, Resource::Type type);
+    // Suelta una referencia pedida con RequestResource. Con la ultima, el recurso se descarga.
+    void ReleaseResource(uint64_t uid);
 
     // Opciones de importado de una textura (ruta relativa a Assets/): las de su .meta, o las de por
     // defecto si no tiene.
@@ -91,8 +90,8 @@ public:
     struct ModelInfo { int nodes = 0, cameras = 0, lights = 0; };
     ModelInfo GetModelInfo(const std::string& assetPath) const;
 
-    const Entry* Find(uint64_t uid) const;
-    const std::map<uint64_t, Entry>& Entries() const { return entries; }
+    const Resource* Find(uint64_t uid) const;
+    const std::map<uint64_t, std::unique_ptr<Resource>>& Entries() const { return resources; }
     std::string AssetsDir() const;
 
     // Ruta relativa a Assets/ (con '/'), o vacia si el archivo no esta dentro de Assets/.
@@ -102,7 +101,7 @@ public:
     static std::filesystem::path PathFromUtf8(const std::string& s);
     static std::string PathToUtf8(const std::filesystem::path& p);
 
-    static ResourceType TypeOfExtension(const std::string& path, bool& supported);
+    static Resource::Type TypeOfExtension(const std::string& path, bool& supported);
 
 private:
     // forced: reimporta con esas opciones (Apply en el Inspector) aunque este al dia.
@@ -111,10 +110,16 @@ private:
     void ReloadTexture(uint64_t uid);
     uint64_t ImportModel(const std::filesystem::path& asset, const std::filesystem::path& extraTextureDir,
         const ModelImportOptions* forced = nullptr);
-    std::filesystem::path LibraryFile(ResourceType type, uint64_t uid) const;
-    Entry& Register(uint64_t uid, ResourceType type, const std::string& name, const std::string& assetPath);
+    std::filesystem::path LibraryFile(Resource::Type type, uint64_t uid) const;
+    // Crea el recurso de ese UID si no existe (CreateNewResource de la diapositiva) y pone sus datos.
+    Resource* Register(uint64_t uid, Resource::Type type, const std::string& name, const std::string& assetPath);
 
     std::filesystem::path assetsDir, libraryDir;
-    std::map<uint64_t, Entry> entries;   // ordenado por UID: el panel de recursos sale estable
+    std::map<uint64_t, std::unique_ptr<Resource>> resources;   // ordenado por UID: el panel de recursos sale estable
+    // Recursos de assets borrados que alguien usaba aun: siguen vivos (los punteros de sus componentes
+    // valen) hasta que se suelta su ultima referencia. Ya no se pueden pedir.
+    std::map<uint64_t, std::unique_ptr<Resource>> deletedResources;
+
+    static inline ResourceManager* instance = nullptr;
     std::map<std::string, uint64_t> byAssetPath;
 };

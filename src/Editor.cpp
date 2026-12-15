@@ -44,6 +44,9 @@ void Editor::Init(SDL_GLContext context)
 
 void Editor::Shutdown()
 {
+    // Las texturas que retiene el editor se sueltan antes de destruir el contexto de GL.
+    SetAssetPreview(0);
+    ClearThumbnails();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -244,11 +247,11 @@ void Editor::DrawMainMenuBar()
             ImGui::Separator();
             if (ImGui::BeginMenu("3D Object"))
             {
-                if (ImGui::MenuItem("Cube")) selectedObject = scene.AddPrimitive("Cube", resources.GetMesh(ResourceManager::UID_CUBE));
-                if (ImGui::MenuItem("Sphere")) selectedObject = scene.AddPrimitive("Sphere", resources.GetMesh(ResourceManager::UID_SPHERE));
-                if (ImGui::MenuItem("Cylinder")) selectedObject = scene.AddPrimitive("Cylinder", resources.GetMesh(ResourceManager::UID_CYLINDER));
-                if (ImGui::MenuItem("Cone")) selectedObject = scene.AddPrimitive("Cone", resources.GetMesh(ResourceManager::UID_CONE));
-                if (ImGui::MenuItem("Plane")) selectedObject = scene.AddPrimitive("Plane", resources.GetMesh(ResourceManager::UID_PLANE));
+                if (ImGui::MenuItem("Cube")) selectedObject = scene.AddPrimitive("Cube", ResourceManager::UID_CUBE);
+                if (ImGui::MenuItem("Sphere")) selectedObject = scene.AddPrimitive("Sphere", ResourceManager::UID_SPHERE);
+                if (ImGui::MenuItem("Cylinder")) selectedObject = scene.AddPrimitive("Cylinder", ResourceManager::UID_CYLINDER);
+                if (ImGui::MenuItem("Cone")) selectedObject = scene.AddPrimitive("Cone", ResourceManager::UID_CONE);
+                if (ImGui::MenuItem("Plane")) selectedObject = scene.AddPrimitive("Plane", ResourceManager::UID_PLANE);
                 ImGui::EndMenu();
             }
             // La camara nueva se coloca donde esta la del editor y mirando hacia donde mira ella
@@ -340,7 +343,7 @@ void Editor::ImportDroppedFile(const std::string& filePath)
 {
     Console::LogInfo("Archivo arrastrado: %s", filePath.c_str());
     bool supported = false;
-    const ResourceType type = ResourceManager::TypeOfExtension(filePath, supported);
+    const Resource::Type type = ResourceManager::TypeOfExtension(filePath, supported);
     if (!supported)
     {
         Console::LogError("Archivo no soportado: %s", filePath.c_str());
@@ -351,7 +354,7 @@ void Editor::ImportDroppedFile(const std::string& filePath)
     const uint64_t uid = resources.ImportExternalFile(filePath, showAssets ? CurrentAssetDirectory() : std::string());
     assetTreeDirty = true;   // puede haber archivos nuevos en Assets/
     if (uid == 0) return;
-    if (type == ResourceType::Texture)
+    if (type == Resource::Type::Texture)
         AssignDroppedTexture(uid);
     else if (GameObject* model = scene.InstantiateModel(uid, resources))
         selectedObject = model;
@@ -370,8 +373,8 @@ void Editor::AssignDroppedTexture(uint64_t textureUid)
     }
 
     auto* material = static_cast<ComponentMaterial*>(target->CreateComponent(Component::Type::Material));   // lo crea si no tenia
-    material->texture = resources.GetTexture(textureUid);   // la anterior se descarga sola si era su ultima referencia
-    const ResourceManager::Entry* entry = resources.Find(textureUid);
+    material->SetTexture(textureUid);   // la anterior se descarga sola si era su ultima referencia
+    const Resource* entry = resources.Find(textureUid);
     Console::LogInfo("Textura aplicada a: %s (%s)", target->name.c_str(), entry ? entry->name.c_str() : "?");
 }
 
@@ -427,7 +430,7 @@ void Editor::StopSimulation()
 {
     const uint64_t selectedUid = selectedObject ? selectedObject->uid : 0;
     selectedObject = nullptr;   // Stop sustituye todos los GameObjects
-    if (!simulation.Stop(scene, resources)) return;
+    if (!simulation.Stop(scene)) return;
 
     // La escena restaurada tiene los mismos UIDs que antes del Play: se recupera la seleccion y el
     // historial de undo sigue valido (sus snapshots son de antes del Play).

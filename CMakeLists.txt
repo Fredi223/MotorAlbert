@@ -59,6 +59,14 @@ add_executable(MotorAlbert
     src/FrameTiming.h
     src/Renderer.cpp
     src/Renderer.h
+    src/Resource.cpp
+    src/Resource.h
+    src/ResourceMesh.cpp
+    src/ResourceMesh.h
+    src/ResourceModel.cpp
+    src/ResourceModel.h
+    src/ResourceTexture.cpp
+    src/ResourceTexture.h
     src/ResourceManager.cpp
     src/ResourceManager.h
     src/SceneSerializer.cpp

@@ -56,14 +56,3 @@ void ApplySampler(GLuint texture, const TextureSampler& sampler);
 // Lee un archivo entero a memoria. La ruta es UTF-8 (asi funciona con tildes en Windows, donde
 // fopen interpreta las rutas en la codificacion ANSI).
 bool ReadWholeFile(const std::string& utf8Path, std::vector<uint8_t>& out);
-
-// Textura ya subida a la GPU (la crea el ResourceManager). La comparten (TexturePtr) los materiales
-// que la usan y los snapshots del undo; cuando la suelta el ultimo, se borra de la GPU.
-struct Texture
-{
-    uint64_t uid = 0;
-    GLuint id = 0;
-    uint32_t width = 0, height = 0;
-    TextureData::Format format = TextureData::Format::RGBA8;
-};
-using TexturePtr = std::shared_ptr<Texture>;
