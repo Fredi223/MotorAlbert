@@ -16,7 +16,7 @@ class ResourceManager;
 // de primer nivel. Cada objeto es dueno de sus hijos, asi que las direcciones son estables: anadir
 // objetos no invalida punteros. BORRAR si (el octree guarda GameObject*), por eso toda mutacion
 // estructural (borrar, reparentar, cargar...) marca structureDirty y el bucle principal llama a
-// RebuildOctree antes de volver a consultar el octree.
+// RebuildOctree antes de volver a consultar el octree (Erase ademas saca la rama con Octree::Remove).
 class Scene
 {
 public:
@@ -24,6 +24,7 @@ public:
 
     GameObject root;
     Octree octree;
+    bool useOctree = true;   // false = culling y picking prueban todos los objetos (Configuration lo compara)
     bool structureDirty = false;
 
     // Recorre todos los objetos (sin la raiz) en preorden: cada padre antes que sus hijos y los
@@ -71,6 +72,14 @@ public:
     // si el nuevo padre es el propio objeto o uno de sus descendientes, o si ya es su padre.
     bool Reparent(GameObject* go, GameObject* newParent);
 
+    // Mueve el objeto un puesto arriba / abajo entre sus hermanos (orden de la Hierarchy). false si ya
+    // es el primero / el ultimo.
+    bool MoveUp(GameObject* go);
+    bool MoveDown(GameObject* go);
+
+    // Anade a out todos los objetos con malla (lo que se prueba sin octree).
+    void GetMeshObjects(std::vector<GameObject*>& out) const;
+
     // Borra todos los objetos.
     void Clear();
 
@@ -86,4 +95,6 @@ private:
     }
 
     GameObject* AddChild(GameObject* parent, std::unique_ptr<GameObject> child);
+    void RemoveFromOctree(GameObject& go);   // go y toda su rama
+    static void CollectMeshObjects(const GameObject& node, std::vector<GameObject*>& out);
 };

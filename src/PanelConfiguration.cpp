@@ -76,7 +76,18 @@ void Editor::DrawConfiguration()
             const RenderStats& rs = renderStats;
             ImGui::Text("Culling camera: %s", rs.cullingCamera.empty() ? "editor camera" : rs.cullingCamera.c_str());
             ImGui::Text("Objects drawn: %d   culled: %d", rs.drawn, rs.culled);
-            ImGui::Text("Octree: %d candidates, %d of %d nodes visited", rs.candidates, rs.nodesVisited, rs.nodesTotal);
+
+            // Octree on/off con el numero de tests de AABB de cada caso, para ver lo que ahorra.
+            ImGui::Separator();
+            ImGui::Checkbox("Use Octree (culling and picking)", &scene.useOctree);
+            ImGui::Text("Octree nodes: %d", rs.nodesTotal);
+            if (renderer.frustumCulling)
+                ImGui::Text("Frustum culling tests: %d (%d octree nodes + %d objects)",
+                    rs.nodeTests + rs.objectTests, rs.nodeTests, rs.objectTests);
+            else
+                ImGui::TextDisabled("Frustum culling tests: 0 (culling off)");
+            ImGui::Text("Last picking tests: %d (%d octree nodes + %d objects)",
+                pickNodeTests + pickObjectTests, pickNodeTests, pickObjectTests);
             ImGui::TextDisabled("Debug draw (AABB, octree, rayo, frustums): menu View > Debug Draw");
         }
 

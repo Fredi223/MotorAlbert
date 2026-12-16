@@ -60,8 +60,8 @@ ajustan en **Configuration > Input / Camera**.
 - **Arrastrar** un objeto sobre otro lo hace su hijo (conservando su posición en el
   mundo); soltarlo en el hueco vacío lo deja en el primer nivel.
 - **Clic derecho** sobre un objeto: *Rename*, *Create Empty Child*, *Duplicate*,
-  *Unparent* y *Delete*. Clic derecho en el hueco vacío: *Create Empty*. Doble clic =
-  renombrar.
+  *Unparent*, *Move Up* / *Move Down* (orden entre hermanos) y *Delete*. Clic derecho
+  en el hueco vacío: *Create Empty*. Doble clic = renombrar.
 - Al seleccionar un objeto con el ratón en el Viewport, la Hierarchy despliega sus padres.
 
 ### Inspector
@@ -123,7 +123,7 @@ y se guardan en el `.meta` del asset, así que si se borra `Library/` se regener
 Todas se pueden acoplar (docking) y mostrar u ocultar desde el menú **View**.
 
 - **Viewport**: la escena. Muestra la cámara que hace el culling, cuántos objetos se
-  dibujan y descartan, y cuántos candidatos y nodos visita el octree.
+  dibujan y descartan, y cuántos tests de AABB ha hecho el culling.
 - **Assets**: explorador de la carpeta `Assets/`. A la izquierda, el árbol de carpetas; a la
   derecha, el contenido de la carpeta actual en una rejilla, con un icono por tipo de archivo
   y la **miniatura** de cada textura. Arriba, la ruta (cada parte lleva a su carpeta) y el
@@ -194,8 +194,10 @@ Además de lo que pide la entrega:
   matriz de mundo se recalcula cada frame. La serialización de la escena es la misma que
   usa Play / Stop para guardar el estado inicial en memoria.
 - **Octree**: se reconstruye cuando cambia la escena, con los límites de la propia escena.
-  El frustum culling descarta subárboles enteros, y el picking solo prueba los objetos de
-  los nodos que cruza el rayo.
+  Operaciones `Create`, `Clear`, `Insert`, `Remove` e `Intersect` (frustum o rayo). El
+  frustum culling descarta subárboles enteros, y el picking solo prueba los objetos de
+  los nodos que cruza el rayo. En **Configuration** se puede desactivar para comparar
+  el número de tests de AABB del culling y del último picking con y sin octree.
 - **Separación motor / editor**: el código del motor no depende de ImGui. *Motor*: `Scene`,
   `GameObject`, `Component`, `Resource`, `ResourceManager`, los importadores (`ModelImporter`,
   `MeshImporter`, `TextureImporter`), `SceneSerializer`, `Simulation`, `Renderer`, `Octree`,

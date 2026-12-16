@@ -62,6 +62,9 @@ void Editor::DrawHierarchyNode(GameObject& go, HierarchyOps& ops)
             ops.reparentUid = go.uid;
             ops.reparentTo = nullptr;
         }
+        const auto& siblings = go.parent->children;
+        if (ImGui::MenuItem("Move Up", nullptr, false, siblings.front().get() != &go)) ops.toMoveUp = &go;
+        if (ImGui::MenuItem("Move Down", nullptr, false, siblings.back().get() != &go)) ops.toMoveDown = &go;
         ImGui::Separator();
         if (ImGui::MenuItem("Delete", "Supr")) ops.toDelete = &go;
         ImGui::EndPopup();
@@ -148,6 +151,9 @@ void Editor::DrawHierarchy()
                 Console::LogError("No se puede mover %s dentro de si mismo o de uno de sus hijos", child->name.c_str());
         }
     }
+    // Cambiar el orden entre hermanos: el undo lo detecta solo (compara la escena en preorden).
+    if (ops.toMoveUp) scene.MoveUp(ops.toMoveUp);
+    if (ops.toMoveDown) scene.MoveDown(ops.toMoveDown);
     if (ops.toDuplicate)
     {
         GameObject* copy = scene.Duplicate(ops.toDuplicate);

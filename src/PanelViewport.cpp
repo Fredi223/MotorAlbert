@@ -21,8 +21,8 @@ void Editor::DrawViewport()
         "Frustum Culling: %s", renderer.frustumCulling ? "ON" : "OFF");
     ImGui::SameLine();
     ImGui::TextDisabled("(camera: %s)", rs.cullingCamera.empty() ? "editor" : rs.cullingCamera.c_str());
-    ImGui::Text("Drawn: %d | Culled: %d | Octree: %d candidates, %d of %d nodes visited",
-        rs.drawn, rs.culled, rs.candidates, rs.nodesVisited, rs.nodesTotal);
+    ImGui::Text("Drawn: %d | Culled: %d | Tests: %d (%s)", rs.drawn, rs.culled, rs.nodeTests + rs.objectTests,
+        scene.useOctree ? "octree" : "sin octree");
     ImGui::Separator();
 
     ImVec2 size = ImGui::GetContentRegionAvail();
@@ -95,11 +95,16 @@ void Editor::DrawViewport()
     ImGui::End(); // cierra Viewport
 }
 
-GameObject* Editor::PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const
+GameObject* Editor::PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayDir)
 {
-    // 1) El octree descarta los nodos que el rayo no atraviesa.
+    // 1) El octree descarta los nodos que el rayo no atraviesa. Sin octree, se prueban todos.
     std::vector<GameObject*> candidates;
-    scene.octree.QueryRay(rayOrigin, rayDir, candidates);
+    pickNodeTests = 0;
+    if (scene.useOctree)
+        pickNodeTests = scene.octree.Intersect(candidates, rayOrigin, rayDir);
+    else
+        scene.GetMeshObjects(candidates);
+    pickObjectTests = (int)candidates.size();
 
     // 2) De los candidatos, los que el rayo toca en su AABB, ordenados por la distancia de entrada.
     std::vector<std::pair<float, GameObject*>> hits;

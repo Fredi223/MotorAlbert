@@ -222,6 +222,16 @@ void Renderer::AddFrustum(const glm::mat4& vp, const glm::vec3& color)
     }
 }
 
+// Hojas con objetos en azul claro; el resto de nodos, apagados.
+void Renderer::AddOctreeBoxes(const Octree::Node& node)
+{
+    const bool occupiedLeaf = node.IsLeaf() && !node.objects.empty();
+    AddBox(node.min, node.max, occupiedLeaf ? glm::vec3(0.3f, 0.6f, 1.0f) : glm::vec3(0.25f, 0.3f, 0.45f));
+    if (!node.IsLeaf())
+        for (const auto& child : node.children)
+            AddOctreeBoxes(*child);
+}
+
 void Renderer::FlushLines(const glm::mat4& viewProj)
 {
     if (lineVertices.empty()) return;
@@ -272,22 +282,16 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
     }
     const Frustum frustum = ExtractFrustum(cullViewProj);
 
-    // El octree descarta de golpe los nodos fuera del frustum; a los objetos que quedan se les hace
-    // el test fino de su propio AABB.
+    // Con octree, se descartan de golpe los nodos fuera del frustum y solo los objetos que quedan pasan
+    // al test fino de su propio AABB. Sin octree (o sin culling) se toman todos los objetos con malla.
     std::vector<GameObject*> candidates;
-    if (frustumCulling)
-    {
-        Octree::QueryStats q;
-        scene.octree.QueryFrustum(frustum, candidates, &q);
-        stats.nodesVisited = q.nodesVisited;
-        stats.nodesTotal = q.nodesTotal;
-    }
+    if (frustumCulling && scene.useOctree)
+        stats.nodeTests = scene.octree.Intersect(candidates, frustum);
     else
-    {
-        scene.octree.QueryAll(candidates);
-        stats.nodesTotal = scene.octree.NodeCount();
-    }
+        scene.GetMeshObjects(candidates);
+    stats.nodesTotal = scene.octree.NodeCount();
     stats.candidates = (int)candidates.size();
+    if (frustumCulling) stats.objectTests = stats.candidates;
 
     // === DIBUJAR MODELOS ===
     glUseProgram(shaderProgram);
@@ -367,11 +371,8 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
     stats.culled = visible - stats.drawn;
 
     // === DEBUG DRAW ===
-    if (showOctree)
-        scene.octree.ForEachNode([this](const Octree::Node& n) {
-            const bool occupiedLeaf = n.IsLeaf() && !n.objects.empty();
-            AddBox(n.min, n.max, occupiedLeaf ? glm::vec3(0.3f, 0.6f, 1.0f) : glm::vec3(0.25f, 0.3f, 0.45f));
-        });
+    if (showOctree && scene.octree.GetRoot())
+        AddOctreeBoxes(*scene.octree.GetRoot());
     if (showCameraFrustums)
         scene.ForEach([&](const GameObject& go) {
             const auto* cam = static_cast<const ComponentCamera*>(go.GetComponent(Component::Type::Camera));

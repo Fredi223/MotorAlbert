@@ -12,17 +12,25 @@ static bool BoxesOverlap(const glm::vec3& aMin, const glm::vec3& aMax, const glm
         aMin.z <= bMax.z && aMax.z >= bMin.z;
 }
 
-void Octree::Rebuild(const glm::vec3& min, const glm::vec3& max)
+void Octree::Create(const glm::vec3& min, const glm::vec3& max)
 {
+    Clear();
     root = std::make_unique<Node>();
     root->min = min;
     root->max = max;
     nodeCount = 1;
 }
 
+void Octree::Clear()
+{
+    root.reset();
+    nodeCount = 0;
+}
+
 void Octree::Insert(GameObject* go)
 {
-    if (root) Insert(*root, go, 0);
+    if (root && BoxesOverlap(go->worldAabbMin, go->worldAabbMax, root->min, root->max))
+        Insert(*root, go, 0);
 }
 
 void Octree::Insert(Node& node, GameObject* go, int depth)
@@ -60,18 +68,73 @@ void Octree::Subdivide(Node& node)
     nodeCount += 8;
 }
 
-template <class Test>
-void Octree::Collect(const Node& node, const Test& nodeTest, std::vector<GameObject*>& results, int& visited) const
+void Octree::Remove(GameObject* go)
 {
-    ++visited;
-    if (!nodeTest(node)) return;   // ni este nodo ni ninguno de sus hijos
+    if (root) Remove(*root, go);
+}
+
+// Se busca en todas las hojas (no por su AABB): si el objeto se ha movido desde que se inserto, su
+// AABB actual ya no dice en que hojas esta. Los nodos no se vuelven a juntar; el siguiente
+// RebuildOctree deja el arbol ajustado.
+void Octree::Remove(Node& node, GameObject* go)
+{
     if (node.IsLeaf())
     {
-        results.insert(results.end(), node.objects.begin(), node.objects.end());
+        node.objects.erase(std::remove(node.objects.begin(), node.objects.end(), go), node.objects.end());
         return;
     }
     for (const auto& child : node.children)
-        Collect(*child, nodeTest, results, visited);
+        Remove(*child, go);
+}
+
+int Octree::Intersect(std::vector<GameObject*>& results, const Frustum& frustum) const
+{
+    if (!root) return 0;
+    const size_t firstNew = results.size();
+    const int tests = Intersect(*root, results, frustum);
+    RemoveDuplicates(results, firstNew);
+    return tests;
+}
+
+int Octree::Intersect(std::vector<GameObject*>& results, const glm::vec3& rayOrig, const glm::vec3& rayDir) const
+{
+    if (!root) return 0;
+    const size_t firstNew = results.size();
+    const int tests = Intersect(*root, results, rayOrig, rayDir);
+    RemoveDuplicates(results, firstNew);
+    return tests;
+}
+
+// Si la caja del nodo no toca el frustum, se descarta con todo su subarbol. Si lo toca: una hoja anade
+// sus objetos y un nodo interior pregunta a sus hijos. Devuelve los nodos probados.
+int Octree::Intersect(const Node& node, std::vector<GameObject*>& results, const Frustum& frustum)
+{
+    if (!AABBInsideFrustum(frustum, node.min, node.max)) return 1;
+    if (node.IsLeaf())
+    {
+        results.insert(results.end(), node.objects.begin(), node.objects.end());
+        return 1;
+    }
+    int tests = 1;
+    for (const auto& child : node.children)
+        tests += Intersect(*child, results, frustum);
+    return tests;
+}
+
+// Igual que la del frustum, con el rayo.
+int Octree::Intersect(const Node& node, std::vector<GameObject*>& results, const glm::vec3& rayOrig, const glm::vec3& rayDir)
+{
+    float t = 0.0f;
+    if (!RayIntersectsAABB(rayOrig, rayDir, node.min, node.max, t)) return 1;
+    if (node.IsLeaf())
+    {
+        results.insert(results.end(), node.objects.begin(), node.objects.end());
+        return 1;
+    }
+    int tests = 1;
+    for (const auto& child : node.children)
+        tests += Intersect(*child, results, rayOrig, rayDir);
+    return tests;
 }
 
 // Un objeto que cruza el limite entre hojas sale una vez por hoja. Se quitan los repetidos de lo
@@ -80,46 +143,4 @@ void Octree::RemoveDuplicates(std::vector<GameObject*>& results, size_t firstNew
 {
     std::sort(results.begin() + firstNew, results.end());
     results.erase(std::unique(results.begin() + firstNew, results.end()), results.end());
-}
-
-void Octree::QueryFrustum(const Frustum& frustum, std::vector<GameObject*>& results, QueryStats* stats) const
-{
-    int visited = 0;
-    const size_t firstNew = results.size();
-    if (root)
-        Collect(*root, [&frustum](const Node& n) { return AABBInsideFrustum(frustum, n.min, n.max); }, results, visited);
-    RemoveDuplicates(results, firstNew);
-    if (stats) *stats = { visited, nodeCount };
-}
-
-void Octree::QueryRay(const glm::vec3& rayOrig, const glm::vec3& rayDir, std::vector<GameObject*>& results) const
-{
-    int visited = 0;
-    const size_t firstNew = results.size();
-    if (root)
-        Collect(*root, [&](const Node& n) { float t; return RayIntersectsAABB(rayOrig, rayDir, n.min, n.max, t); }, results, visited);
-    RemoveDuplicates(results, firstNew);
-}
-
-void Octree::QueryAll(std::vector<GameObject*>& results) const
-{
-    int visited = 0;
-    const size_t firstNew = results.size();
-    if (root)
-        Collect(*root, [](const Node&) { return true; }, results, visited);
-    RemoveDuplicates(results, firstNew);
-}
-
-void Octree::ForEachNode(const std::function<void(const Node&)>& f) const
-{
-    if (!root) return;
-    std::vector<const Node*> stack{ root.get() };
-    while (!stack.empty())
-    {
-        const Node* node = stack.back();
-        stack.pop_back();
-        f(*node);
-        if (!node->IsLeaf())
-            for (const auto& child : node->children) stack.push_back(child.get());
-    }
 }

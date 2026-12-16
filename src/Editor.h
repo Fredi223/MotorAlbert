@@ -140,7 +140,8 @@ private:
 
     // --- PanelViewport.cpp ---
     // Objeto con malla mas cercano que atraviesa el rayo (test contra sus triangulos), o nullptr.
-    GameObject* PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const;
+    // Guarda en pickNodeTests / pickObjectTests los tests de AABB que ha hecho (Configuration).
+    GameObject* PickObject(const glm::vec3& rayOrigin, const glm::vec3& rayDir);
 
     // --- PanelHierarchy.cpp ---
     // Lo que se pide al dibujar el arbol se aplica al terminar de recorrerlo (borrar o mover
@@ -149,6 +150,8 @@ private:
         GameObject* toDelete = nullptr;
         GameObject* toDuplicate = nullptr;
         GameObject* createChildOf = nullptr;
+        GameObject* toMoveUp = nullptr;     // un puesto arriba / abajo entre sus hermanos
+        GameObject* toMoveDown = nullptr;
         uint64_t reparentUid = 0;           // 0 = nada que reparentar
         GameObject* reparentTo = nullptr;   // nullptr = primer nivel
     };
@@ -177,6 +180,8 @@ private:
     // (DeleteObject, el undo) la actualiza.
     GameObject* selectedObject = nullptr;
     bool revealSelection = false;   // la Hierarchy despliega los padres de la seleccion (picking)
+    int pickNodeTests = 0;          // ultimo picking: nodos del octree probados contra el rayo...
+    int pickObjectTests = 0;        // ...y AABB de objetos probados
 
     // Ventanas visibles
     bool showConsole = true;

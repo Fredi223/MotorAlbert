@@ -90,7 +90,7 @@ void Scene::RebuildOctree()
         maxB += margin;
     }
 
-    octree.Rebuild(minB, maxB);
+    octree.Create(minB, maxB);
     ForEach([&](GameObject& go) { if (go.HasMesh()) octree.Insert(&go); });
     // Sin log: se reconstruye en cada frame en que algo se mueve (arrastrar en el Inspector).
 }
@@ -215,6 +215,10 @@ void Scene::Erase(GameObject* go)
 {
     if (!go || go == &root) return;
 
+    // Primero se saca la rama del octree: si no, guardaria punteros a objetos destruidos hasta el
+    // siguiente RebuildOctree.
+    RemoveFromOctree(*go);
+
     // Destruye la rama entera. Sus mallas y texturas se descargan solas si nadie mas las usa.
     go->parent->children.erase(FindInParent(go));
     structureDirty = true;
@@ -242,7 +246,52 @@ bool Scene::Reparent(GameObject* go, GameObject* newParent)
 
 void Scene::Clear()
 {
+    octree.Clear();
     root.children.clear();
     structureDirty = true;
+}
+
+void Scene::RemoveFromOctree(GameObject& go)
+{
+    octree.Remove(&go);
+    for (const auto& child : go.children)
+        RemoveFromOctree(*child);
+}
+
+// Intercambia go con el hermano de al lado (offset -1 = el de antes, +1 = el de despues).
+static bool SwapWithSibling(GameObject* go, int offset)
+{
+    auto& siblings = go->parent->children;
+    const std::ptrdiff_t index = FindInParent(go) - siblings.begin();
+    const std::ptrdiff_t other = index + offset;
+    if (other < 0 || other >= (std::ptrdiff_t)siblings.size()) return false;
+    std::swap(siblings[index], siblings[other]);
+    return true;
+}
+
+bool Scene::MoveUp(GameObject* go)
+{
+    return go && go != &root && SwapWithSibling(go, -1);
+}
+
+bool Scene::MoveDown(GameObject* go)
+{
+    return go && go != &root && SwapWithSibling(go, +1);
+}
+
+void Scene::GetMeshObjects(std::vector<GameObject*>& out) const
+{
+    CollectMeshObjects(root, out);
+}
+
+// Los hijos son unique_ptr: get() da GameObject* aunque la escena sea const (la escena no cambia,
+// solo se apuntan sus objetos).
+void Scene::CollectMeshObjects(const GameObject& node, std::vector<GameObject*>& out)
+{
+    for (const auto& child : node.children)
+    {
+        if (child->HasMesh()) out.push_back(child.get());
+        CollectMeshObjects(*child, out);
+    }
 }
 

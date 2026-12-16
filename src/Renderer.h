@@ -4,6 +4,8 @@
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
+#include "Octree.h"   // Octree::Node (debug draw)
+
 class Scene;
 class GameObject;
 
@@ -12,9 +14,10 @@ struct RenderStats
 {
     int drawn = 0;            // objetos dibujados
     int culled = 0;           // objetos con malla y no ocultos que el frustum culling ha descartado
-    int candidates = 0;       // objetos que ha devuelto la consulta del octree
-    int nodesVisited = 0;     // nodos del octree que ha mirado la consulta...
-    int nodesTotal = 0;       // ...de todos los que tiene
+    int candidates = 0;       // objetos que pasan al test fino (los del octree, o todos sin octree)
+    int nodeTests = 0;        // tests de AABB contra el frustum: nodos del octree probados...
+    int objectTests = 0;      // ...y objetos probados (sin octree, todos los que tienen malla)
+    int nodesTotal = 0;       // nodos que tiene el octree
     std::string cullingCamera;   // nombre de la camara de juego que hace el culling; vacio = la del editor
 };
 
@@ -69,6 +72,7 @@ private:
     void AddLine(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color);
     void AddBox(const glm::vec3& min, const glm::vec3& max, const glm::vec3& color);
     void AddFrustum(const glm::mat4& vp, const glm::vec3& color);
+    void AddOctreeBoxes(const Octree::Node& node);   // el nodo y sus hijos (debug draw)
     void FlushLines(const glm::mat4& viewProj);
     void DrawSelectionWireframe(const GameObject& go);
 
