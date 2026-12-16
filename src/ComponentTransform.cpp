@@ -3,6 +3,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/euler_angles.hpp>
 
+#include "JsonHelpers.h"
+
 glm::mat4 ComponentTransform::GetMatrix() const
 {
     glm::mat4 mat = glm::translate(glm::mat4(1.0f), position);
@@ -61,4 +63,18 @@ bool ComponentTransform::Equals(const Component& other) const
 {
     const auto& o = static_cast<const ComponentTransform&>(other);
     return active == o.active && position == o.position && rotation == o.rotation && scale == o.scale;
+}
+
+void ComponentTransform::Save(nlohmann::json& j) const
+{
+    j["position"] = Vec3ToJson(position);
+    j["rotation"] = QuatToJson(rotation);   // [x, y, z, w]
+    j["scale"] = Vec3ToJson(scale);
+}
+
+void ComponentTransform::Load(const nlohmann::json& j)
+{
+    position = Vec3FromJson(j.value("position", nlohmann::json()), glm::vec3(0.0f));
+    rotation = QuatFromJson(j.value("rotation", nlohmann::json()), glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+    scale = Vec3FromJson(j.value("scale", nlohmann::json()), glm::vec3(1.0f));
 }

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <nlohmann/json_fwd.hpp>
 
 class GameObject;
 
@@ -28,7 +30,15 @@ public:
     // El undo lo usa para saber si la escena ha cambiado.
     virtual bool Equals(const Component& other) const = 0;
 
+    // Serializacion (diapositiva Serializacion): cada componente guarda y lee sus propios datos. El tipo y
+    // "enabled" los escribe GameObject::Save, que llama a estas. Load parte de un componente recien creado
+    // y deja los valores por defecto en lo que falte.
+    virtual void Save(nlohmann::json& j) const = 0;
+    virtual void Load(const nlohmann::json& j) = 0;
+
     static const char* TypeName(Type type);
+    // Inversa de TypeName. Type::Count si el nombre no es de ningun tipo.
+    static Type TypeFromName(const std::string& name);
 
     const Type type;
     bool active = true;

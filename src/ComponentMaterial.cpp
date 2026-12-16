@@ -1,5 +1,10 @@
 #include "ComponentMaterial.h"
 
+#include <nlohmann/json.hpp>
+
+#include "GameObject.h"
+#include "JsonHelpers.h"
+#include "Logger.h"
 #include "ResourceManager.h"
 #include "ResourceTexture.h"
 
@@ -35,4 +40,21 @@ bool ComponentMaterial::Equals(const Component& other) const
 {
     const auto& o = static_cast<const ComponentMaterial&>(other);
     return active == o.active && texture == o.texture && color == o.color;
+}
+
+void ComponentMaterial::Save(nlohmann::json& j) const
+{
+    j["texture"] = GetTextureUid();
+    j["color"] = Vec3ToJson(color);
+}
+
+void ComponentMaterial::Load(const nlohmann::json& j)
+{
+    const uint64_t uid = j.value("texture", uint64_t(0));
+    if (uid != 0)
+    {
+        SetTexture(uid);
+        if (!texture) Console::LogError("Escena: %s usa una textura que no existe (UID %llu)", owner->name.c_str(), (unsigned long long)uid);
+    }
+    color = glm::clamp(Vec3FromJson(j.value("color", nlohmann::json()), glm::vec3(1.0f)), 0.0f, 1.0f);
 }

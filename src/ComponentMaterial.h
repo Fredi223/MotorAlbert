@@ -28,6 +28,8 @@ public:
 
     std::unique_ptr<Component> Clone(GameObject* newOwner) const override;
     bool Equals(const Component& other) const override;
+    void Save(nlohmann::json& j) const override;
+    void Load(const nlohmann::json& j) override;
 
 private:
     ResourceTexture* texture = nullptr;   // pedida al ResourceManager (una referencia)

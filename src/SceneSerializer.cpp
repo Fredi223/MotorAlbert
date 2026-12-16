@@ -9,6 +9,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 
+#include "JsonHelpers.h"
 #include "Logger.h"
 #include "ResourceManager.h"
 #include "Scene.h"
@@ -17,105 +18,35 @@ using json = nlohmann::json;
 
 namespace
 {
-    constexpr int SCENE_VERSION = 1;
+    // Version 2: cada GameObject guarda "active" y su lista de componentes, con el Transform como uno mas
+    // y la rotacion como cuaternion [x, y, z, w]. La version 1 (rotacion en grados, "hidden" y el transform
+    // fuera de la lista) se sigue leyendo: se convierte a la 2 antes de cargarla.
+    constexpr int SCENE_VERSION = 2;
 
-    json Vec3ToJson(const glm::vec3& v) { return json::array({ v.x, v.y, v.z }); }
-
-    glm::vec3 Vec3FromJson(const json& j, const glm::vec3& fallback)
+    // Un GameObject de una escena v1 escrito como en la v2.
+    json UpgradeFromV1(const json& old)
     {
-        if (!j.is_array() || j.size() != 3) return fallback;
-        return { j[0].get<float>(), j[1].get<float>(), j[2].get<float>() };
-    }
+        json go = old;
+        go["active"] = !old.value("hidden", false);
+        go.erase("hidden");
+        go.erase("transform");
 
-    json ComponentToJson(const Component& c)
-    {
-        json j = { { "type", Component::TypeName(c.type) }, { "enabled", c.active } };
-        switch (c.type)
-        {
-        case Component::Type::Mesh:
-        {
-            const auto& mesh = static_cast<const ComponentMesh&>(c);
-            j["mesh"] = mesh.GetMeshUid();
-            j["normalsMode"] = static_cast<int>(mesh.normalsMode);
-            j["showFaceNormals"] = mesh.showFaceNormals;
-            break;
-        }
-        case Component::Type::Material:
-        {
-            const auto& material = static_cast<const ComponentMaterial&>(c);
-            j["texture"] = material.GetTextureUid();
-            j["color"] = Vec3ToJson(material.color);
-            break;
-        }
-        case Component::Type::Camera:
-        {
-            const auto& cam = static_cast<const ComponentCamera&>(c);
-            j["fov"] = cam.fovDeg;
-            j["near"] = cam.nearPlane;
-            j["far"] = cam.farPlane;
-            j["cullingCamera"] = cam.cullingCamera;
-            break;
-        }
-        case Component::Type::Rotator:
-            j["degreesPerSecond"] = Vec3ToJson(static_cast<const ComponentRotator&>(c).degreesPerSecond);
-            break;
-        default: break;
-        }
-        return j;
-    }
+        const json t = old.value("transform", json::object());
+        ComponentTransform converted(nullptr);
+        converted.SetEulerDegrees(Vec3FromJson(t.value("rotation", json()), glm::vec3(0.0f)));
+        json transform;
+        transform["type"] = Component::TypeName(Component::Type::Transform);
+        transform["enabled"] = true;
+        transform["position"] = t.value("position", Vec3ToJson(glm::vec3(0.0f)));
+        transform["rotation"] = QuatToJson(converted.rotation);
+        transform["scale"] = t.value("scale", Vec3ToJson(glm::vec3(1.0f)));
 
-    // Anade a go el componente descrito en j. Los recursos que falten se avisan y el componente queda vacio.
-    void ComponentFromJson(const json& j, GameObject& go)
-    {
-        const std::string type = j.at("type").get<std::string>();
-        Component* added = nullptr;
-
-        if (type == Component::TypeName(Component::Type::Mesh))
-        {
-            auto& mesh = *static_cast<ComponentMesh*>(go.CreateComponent(Component::Type::Mesh));
-            if (const uint64_t uid = j.value("mesh", uint64_t{ 0 }))
-            {
-                mesh.SetMesh(uid);
-                if (!mesh.GetMesh()) Console::LogError("Escena: %s usa una malla que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
-            }
-            const int mode = j.value("normalsMode", 0);
-            mesh.normalsMode = (mode >= 0 && mode <= ComponentMesh::NM_ForceOff) ? static_cast<ComponentMesh::NormalsMode>(mode) : ComponentMesh::NM_UseGlobal;
-            mesh.showFaceNormals = j.value("showFaceNormals", false);
-            added = &mesh;
-        }
-        else if (type == Component::TypeName(Component::Type::Material))
-        {
-            auto& material = *static_cast<ComponentMaterial*>(go.CreateComponent(Component::Type::Material));
-            if (const uint64_t uid = j.value("texture", uint64_t{ 0 }))
-            {
-                material.SetTexture(uid);
-                if (!material.GetTexture()) Console::LogError("Escena: %s usa una textura que no existe (UID %llu)", go.name.c_str(), (unsigned long long)uid);
-            }
-            material.color = glm::clamp(Vec3FromJson(j.value("color", json()), glm::vec3(1.0f)), 0.0f, 1.0f);
-            added = &material;
-        }
-        else if (type == Component::TypeName(Component::Type::Camera))
-        {
-            auto& cam = *static_cast<ComponentCamera*>(go.CreateComponent(Component::Type::Camera));
-            const ComponentCamera defaults(nullptr);
-            cam.fovDeg = j.value("fov", defaults.fovDeg);
-            cam.nearPlane = j.value("near", defaults.nearPlane);
-            cam.farPlane = j.value("far", defaults.farPlane);
-            cam.cullingCamera = j.value("cullingCamera", false);
-            added = &cam;
-        }
-        else if (type == Component::TypeName(Component::Type::Rotator))
-        {
-            auto& rotator = *static_cast<ComponentRotator*>(go.CreateComponent(Component::Type::Rotator));
-            rotator.degreesPerSecond = Vec3FromJson(j.value("degreesPerSecond", json()), ComponentRotator(nullptr).degreesPerSecond);
-            added = &rotator;
-        }
-        else
-        {
-            Console::LogError("Escena: componente desconocido \"%s\" en %s (se ignora)", type.c_str(), go.name.c_str());
-            return;
-        }
-        added->active = j.value("enabled", true);
+        // Los demas componentes guardan lo mismo que en la v1.
+        json components = json::array({ transform });
+        for (const json& c : old.value("components", json::array()))
+            components.push_back(c);
+        go["components"] = components;
+        return go;
     }
 }
 
@@ -123,23 +54,11 @@ json SceneSerializer::ToJson(const Scene& scene)
 {
     json objects = json::array();
     scene.ForEach([&objects](const GameObject& go) {
-        json components = json::array();
-        for (const auto& c : go.components)
-            if (c->type != Component::Type::Transform) components.push_back(ComponentToJson(*c));   // el Transform va aparte
-
-        objects.push_back({
-            { "uid", go.uid },
-            { "parent", go.parent ? go.parent->uid : 0 },
-            { "name", go.name },
-            { "hidden", !go.active },
-            { "transform", {
-                { "position", Vec3ToJson(go.transform->position) },
-                { "rotation", Vec3ToJson(go.transform->GetEulerDegrees()) },   // grados (version 1)
-                { "scale", Vec3ToJson(go.transform->scale) } } },
-            { "components", std::move(components) },
-        });
+        json j;
+        go.Save(j);
+        objects.push_back(j);
     });
-    return { { "version", SCENE_VERSION }, { "gameObjects", std::move(objects) } };
+    return { { "version", SCENE_VERSION }, { "gameObjects", objects } };
 }
 
 bool SceneSerializer::FromJson(const json& data, Scene& scene)
@@ -153,14 +72,14 @@ bool SceneSerializer::FromJson(const json& data, Scene& scene)
     {
         if (!data.is_object() || !data.contains("gameObjects")) throw std::runtime_error("no es una escena");
         const int version = data.value("version", 0);
-        if (version != SCENE_VERSION) throw std::runtime_error("version " + std::to_string(version) + " no soportada");
+        if (version != 1 && version != SCENE_VERSION) throw std::runtime_error("version " + std::to_string(version) + " no soportada");
+        if (version == 1) Console::LogInfo("Escena en formato v1: se convierte (se guardara como v%d)", SCENE_VERSION);
 
         std::unordered_set<uint64_t> usedUids;
         for (const json& j : data.at("gameObjects"))
         {
             auto go = std::make_unique<GameObject>();
-            go->uid = j.at("uid").get<uint64_t>();
-            go->name = j.value("name", std::string("GameObject"));
+            const uint64_t parentUid = go->Load(version == 1 ? UpgradeFromV1(j) : j);
             // UID 0 (la raiz) o repetido: el objeto se carga con uno nuevo.
             if (go->uid == 0 || !usedUids.insert(go->uid).second)
             {
@@ -168,17 +87,7 @@ bool SceneSerializer::FromJson(const json& data, Scene& scene)
                 usedUids.insert(go->uid);
                 Console::LogError("Escena: %s tenia un UID invalido o repetido (se le asigna otro)", go->name.c_str());
             }
-            go->active = !j.value("hidden", false);
-
-            const json& t = j.value("transform", json::object());
-            go->transform->position = Vec3FromJson(t.value("position", json()), glm::vec3(0.0f));
-            go->transform->SetEulerDegrees(Vec3FromJson(t.value("rotation", json()), glm::vec3(0.0f)));
-            go->transform->scale = Vec3FromJson(t.value("scale", json()), glm::vec3(1.0f));
-
-            for (const json& c : j.value("components", json::array()))
-                ComponentFromJson(c, *go);
-
-            loaded.push_back({ std::move(go), j.value("parent", uint64_t{ 0 }) });
+            loaded.push_back({ std::move(go), parentUid });
         }
     }
     catch (const std::exception& e)

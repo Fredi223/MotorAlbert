@@ -6,6 +6,7 @@
 #include <vector>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include "Component.h"
 #include "ComponentCamera.h"
@@ -62,6 +63,13 @@ public:
     void CopyDataFrom(const GameObject& src);
     // true si tiene los mismos datos que other (lo que copia CopyDataFrom).
     bool SameData(const GameObject& other) const;
+
+    // Serializacion (diapositiva Serializacion): el GameObject es un recipiente, guarda sus datos base (uid,
+    // uid del padre, nombre, active) y la lista de sus componentes, y cada componente guarda los suyos. El
+    // arbol no se guarda anidado: lo rehace SceneSerializer con el uid del padre.
+    void Save(nlohmann::json& j) const;
+    // Lee los datos y crea los componentes en un GameObject recien creado. Devuelve el uid del padre.
+    uint64_t Load(const nlohmann::json& j);
 
     // La malla que cuenta para dibujar, el picking, el octree y los AABB: la del componente Mesh si
     // existe, esta activo y tiene malla. nullptr en cualquier otro caso.

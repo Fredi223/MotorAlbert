@@ -12,3 +12,10 @@ const char* Component::TypeName(Type type)
     default:              return "?";
     }
 }
+
+Component::Type Component::TypeFromName(const std::string& name)
+{
+    for (int i = 0; i < int(Type::Count); ++i)
+        if (name == TypeName(Type(i))) return Type(i);
+    return Type::Count;
+}

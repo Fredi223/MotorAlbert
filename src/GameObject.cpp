@@ -3,6 +3,9 @@
 #include <cfloat>
 
 #include <glm/gtc/type_ptr.hpp>
+#include <nlohmann/json.hpp>
+
+#include "Logger.h"
 
 GameObject::GameObject()
 {
@@ -181,4 +184,46 @@ bool ComputeHierarchyAABB(const GameObject& go, glm::vec3& outMin, glm::vec3& ou
     if (!any)
         outMin = outMax = glm::vec3(go.worldMatrix[3]);
     return any;
+}
+
+void GameObject::Save(nlohmann::json& j) const
+{
+    j["uid"] = uid;
+    j["parent"] = parent ? parent->uid : 0;   // 0 = primer nivel (la raiz de la escena tiene uid 0)
+    j["name"] = name;
+    j["active"] = active;
+
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& c : components)
+    {
+        nlohmann::json cj;
+        cj["type"] = Component::TypeName(c->type);
+        cj["enabled"] = c->active;
+        c->Save(cj);
+        list.push_back(cj);
+    }
+    j["components"] = list;
+}
+
+uint64_t GameObject::Load(const nlohmann::json& j)
+{
+    uid = j.at("uid").get<uint64_t>();
+    name = j.value("name", std::string("GameObject"));
+    active = j.value("active", true);
+
+    for (const nlohmann::json& cj : j.value("components", nlohmann::json::array()))
+    {
+        const std::string typeName = cj.at("type").get<std::string>();
+        const Component::Type type = Component::TypeFromName(typeName);
+        if (type == Component::Type::Count)
+        {
+            Console::LogError("Escena: componente desconocido \"%s\" en %s (se ignora)", typeName.c_str(), name.c_str());
+            continue;
+        }
+        // El Transform ya existe (components[0]); los demas se crean.
+        Component* c = type == Component::Type::Transform ? transform : CreateComponent(type);
+        c->Load(cj);
+        c->active = cj.value("enabled", true);
+    }
+    return j.value("parent", uint64_t(0));
 }

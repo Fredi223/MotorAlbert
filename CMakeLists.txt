@@ -23,6 +23,8 @@ add_executable(MotorAlbert
     src/Camera.h
     src/Geometry.cpp
     src/Geometry.h
+    src/JsonHelpers.cpp
+    src/JsonHelpers.h
     src/Logger.cpp
     src/Logger.h
     src/BinaryFile.cpp

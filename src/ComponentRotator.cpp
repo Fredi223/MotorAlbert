@@ -2,6 +2,7 @@
 
 #include "ComponentTransform.h"
 #include "GameObject.h"
+#include "JsonHelpers.h"
 
 void ComponentRotator::Update(float dt)
 {
@@ -22,4 +23,14 @@ bool ComponentRotator::Equals(const Component& other) const
 {
     const auto& o = static_cast<const ComponentRotator&>(other);
     return active == o.active && degreesPerSecond == o.degreesPerSecond;
+}
+
+void ComponentRotator::Save(nlohmann::json& j) const
+{
+    j["degreesPerSecond"] = Vec3ToJson(degreesPerSecond);
+}
+
+void ComponentRotator::Load(const nlohmann::json& j)
+{
+    degreesPerSecond = Vec3FromJson(j.value("degreesPerSecond", nlohmann::json()), degreesPerSecond);
 }
