@@ -199,8 +199,8 @@ Además de lo que pide la entrega:
 - **Separación motor / editor**: el código del motor no depende de ImGui. *Motor*: `Scene`,
   `GameObject`, `Component`, `Resource`, `ResourceManager`, los importadores (`ModelImporter`,
   `MeshImporter`, `TextureImporter`), `SceneSerializer`, `Simulation`, `Renderer`, `Octree`,
-  `Geometry`, `Camera`, `Shaders`, `Mesh`, `Texture`, `DdsLoader`, `Primitives`, `FrameTiming`. *Editor*: la clase `Editor`,
-  repartida en un archivo por panel (`Panel*.cpp`), `EditorCamera.cpp`, `EditorSceneFile.cpp`,
+  `Geometry`, `Camera`, `Shaders`, `Mesh`, `Texture`, `DdsLoader`, `Primitives`, `FrameTiming`, `Time` (en `TimeManager.h`).
+  *Editor*: la clase `Editor`, repartida en un archivo por panel (`Panel*.cpp`), `EditorCamera.cpp`, `EditorSceneFile.cpp`,
   y `UndoHistory`.
 - El código del motor compila sin avisos con `/W4`.
 - **Street environment** se instancia al arrancar desde su `.model` de `Library/`. La Baker

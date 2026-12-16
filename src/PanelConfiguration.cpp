@@ -13,7 +13,9 @@
 #include "ResourceManager.h"
 #include "ResourceTexture.h"
 #include "Scene.h"
+#include "Simulation.h"
 #include "SystemInfo.h"
+#include "TimeManager.h"
 
 void Editor::DrawConfiguration()
 {
@@ -157,6 +159,23 @@ void Editor::DrawConfiguration()
 
             ImGui::PlotLines("Frame ms", plotBuf.data(), (int)plotBuf.size(), 0, nullptr, 0.0f, 50.0f, ImVec2(0, 80));
             ImGui::Text("Last frame time: %.3f ms", plotBuf.empty() ? 0.0f : plotBuf.back());
+        }
+
+        // --- Time: los dos relojes de la clase Time (diapositiva Time Management) ---
+        if (ImGui::CollapsingHeader("Time", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::SeparatorText("Real time clock");
+            ImGui::TextDisabled("No se para nunca: cuenta desde que arranco el programa");
+            ImGui::Text("Real time since startup: %.2f s", Time::realtimeSinceStartup);
+            ImGui::Text("Real delta time: %.3f ms", Time::realDeltaTime * 1000.0f);
+
+            ImGui::SeparatorText("Game clock");
+            const char* stateName = simulation.GetState() == Simulation::State::Playing ? "Playing"
+                : simulation.GetState() == Simulation::State::Paused ? "Paused" : "Stopped";
+            ImGui::TextDisabled("Solo avanza en Play, multiplicado por la escala (%s)", stateName);
+            ImGui::Text("Time: %.2f s", Time::time);
+            ImGui::Text("Delta time: %.3f ms", Time::deltaTime * 1000.0f);
+            ImGui::Text("Frame count: %llu", (unsigned long long)Time::frameCount);
+            ImGui::DragFloat("Time scale", &Time::timeScale, 0.01f, Time::MIN_TIME_SCALE, Time::MAX_TIME_SCALE, "x%.2f", ImGuiSliderFlags_AlwaysClamp);
         }
 
         ImGui::End();

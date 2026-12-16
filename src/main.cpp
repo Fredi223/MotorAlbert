@@ -13,6 +13,7 @@
 #include "ResourceManager.h"
 #include "Scene.h"
 #include "Simulation.h"
+#include "TimeManager.h"
 #include "UndoHistory.h"
 
 // ============================================================
@@ -93,6 +94,7 @@ int main(int, char*[])   // SDL exige esta firma; los argumentos no se usan
         aiGetVersionMajor(), aiGetVersionMinor(), aiGetVersionRevision(), IMGUI_VERSION);
 
     FrameTiming timing;
+    Time::Init();
     timing.Init();
     timing.ApplyVsync();
 

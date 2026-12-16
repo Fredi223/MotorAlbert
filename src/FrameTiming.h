@@ -1,8 +1,8 @@
 #pragma once
 #include <deque>
-#include <SDL3/SDL.h>
 
-// Medida del tiempo de cada frame, limite de FPS y vsync.
+// Limite de FPS, vsync e historial de la duracion de los frames (grafica de Configuration).
+// El reloj en si es la clase Time: EndFrame lo avanza.
 class FrameTiming
 {
 public:
@@ -11,21 +11,18 @@ public:
     int fpsCap = 60;    // 0 = sin limite
     bool vsync = true;
 
-    // Llamar una vez antes del bucle principal.
+    // Llamar una vez antes del bucle principal (despues de Time::Init).
     void Init();
 
-    // Llamar al final de cada frame (antes del swap): mide lo que ha durado, lo guarda en el
-    // historial y, si va mas rapido que fpsCap, espera lo que falta.
+    // Llamar al final de cada frame (antes del swap): si va mas rapido que fpsCap espera lo que falta,
+    // avanza el reloj real (Time::UpdateRealClock) y guarda la duracion del frame en el historial.
     void EndFrame();
 
     // Aplica vsync al contexto de OpenGL actual.
     void ApplyVsync() const;
 
-    // Duracion del ultimo frame completo, en segundos.
-    float LastFrameSeconds() const { return frameTimes.empty() ? 0.0f : frameTimes.back() / 1000.0f; }
     const std::deque<float>& FrameTimesMs() const { return frameTimes; }
 
 private:
     std::deque<float> frameTimes;   // ms
-    Uint64 lastFrameTick = 0;
 };

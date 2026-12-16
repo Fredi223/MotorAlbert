@@ -11,6 +11,7 @@
 #include "Renderer.h"
 #include "Scene.h"
 #include "Simulation.h"
+#include "TimeManager.h"
 #include "ResourceManager.h"
 #include "UndoHistory.h"
 
@@ -134,7 +135,7 @@ void Editor::DrawFrame()
     DrawAssets();
 
     // Logica de juego (solo en Play): antes del render, para dibujar ya el estado de este frame.
-    simulation.Tick(scene, timing.LastFrameSeconds());
+    simulation.Tick(scene);
 
     // Matrices de mundo al dia con lo editado este frame (Inspector) antes de dibujar.
     scene.UpdateTransforms();
@@ -417,13 +418,13 @@ void Editor::DrawPlayControls()
     }
 
     ImGui::SetNextItemWidth(60.0f);
-    ImGui::DragFloat("##timescale", &simulation.timeScale, 0.01f, 0.0f, 10.0f, "x%.2f");
+    ImGui::DragFloat("##timescale", &Time::timeScale, 0.01f, Time::MIN_TIME_SCALE, Time::MAX_TIME_SCALE, "x%.2f", ImGuiSliderFlags_AlwaysClamp);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Escala del tiempo de juego");
     if (state == Simulation::State::Stopped)
         ImGui::TextDisabled("Edit");
     else
         ImGui::Text("%s  t = %.2f s  (%llu frames)", state == Simulation::State::Paused ? "Paused" : "Playing",
-            simulation.GameTime(), (unsigned long long)simulation.GameFrames());
+            Time::time, (unsigned long long)Time::frameCount);
 }
 
 void Editor::StopSimulation()

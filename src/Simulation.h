@@ -1,5 +1,4 @@
 #pragma once
-#include <cstdint>
 #include <string>
 
 class Scene;
@@ -10,8 +9,9 @@ class Scene;
 // el tiempo de juego; Stop restaura ese estado inicial, asi que todo lo que pase durante el Play
 // (objetos girados, movidos o borrados) se deshace.
 //
-// El tiempo de juego va aparte del real: solo avanza en Play, se multiplica por timeScale y se para
-// en Pause. Step avanza un unico frame estando en pausa.
+// El reloj de juego es Time (time, deltaTime, timeScale, frameCount): Simulation lo pone a 0 al pulsar
+// Play y lo avanza en Tick. Solo corre en Play, multiplicado por Time::timeScale; en Pause se para
+// (deltaTime = 0). Step avanza un unico frame estando en pausa.
 class Simulation
 {
 public:
@@ -28,14 +28,10 @@ public:
     // En pausa: el siguiente Tick avanza un frame (de STEP_SECONDS).
     void Step() { stepRequested = true; }
 
-    // Llamar una vez por frame con el tiempo real del frame. Avanza el tiempo de juego y actualiza la
-    // escena si toca. Devuelve el delta de juego aplicado (0 si no ha avanzado).
-    float Tick(Scene& scene, float realDeltaSeconds);
-
-    double GameTime() const { return gameTime; }
-    uint64_t GameFrames() const { return gameFrames; }
-
-    float timeScale = 1.0f;
+    // Llamar una vez por frame, despues de que el reloj real tenga la duracion del frame anterior
+    // (Time::realDeltaTime). Avanza el reloj de juego y actualiza la escena si toca. Devuelve el delta
+    // de juego aplicado (0 si no ha avanzado).
+    float Tick(Scene& scene);
 
     static constexpr float STEP_SECONDS = 1.0f / 60.0f;
     static constexpr float MAX_DELTA_SECONDS = 0.1f;   // un frame muy largo (cargar algo) no da un salto enorme
@@ -43,7 +39,5 @@ public:
 private:
     State state = State::Stopped;
     std::string savedScene;   // JSON de la escena al pulsar Play
-    double gameTime = 0.0;
-    uint64_t gameFrames = 0;
     bool stepRequested = false;
 };

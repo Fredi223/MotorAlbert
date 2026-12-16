@@ -81,6 +81,8 @@ add_executable(MotorAlbert
     src/SceneSerializer.h
     src/Simulation.cpp
     src/Simulation.h
+    src/TimeManager.cpp
+    src/TimeManager.h
     src/Uid.h
     src/GameObject.cpp
     src/GameObject.h

@@ -3,10 +3,10 @@
 #include <algorithm>
 
 #include "imgui.h"
-#include "FrameTiming.h"
 #include "GameObject.h"
 #include "Logger.h"
 #include "Scene.h"
+#include "TimeManager.h"
 
 // Target orbital = centro del AABB de mundo del objeto seleccionado Y su rama (asi un padre vacio,
 // como el de un FBX, encuadra el modelo entero); sin selección, el origen.
@@ -134,8 +134,8 @@ void Editor::UpdateCamera()
         ReadMouseDelta(dx, dy);
         camera.Rotate(dx, dy);
 
-        // Duración del último frame completo (lo mide FrameTiming).
-        float deltaTime = timing.LastFrameSeconds();
+        // Duración real del último frame completo (reloj real de Time: la cámara del editor se mueve también en pausa).
+        float deltaTime = Time::realDeltaTime;
 
         const bool* keys = SDL_GetKeyboardState(NULL);
         float forward = (keys[SDL_SCANCODE_W] ? 1.0f : 0.0f) - (keys[SDL_SCANCODE_S] ? 1.0f : 0.0f);
