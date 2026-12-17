@@ -366,20 +366,26 @@ RenderStats Renderer::Render(const Scene& scene, const glm::mat4& view, const gl
     }
 
     // Descartados = los que se verian (con malla y activos) menos los dibujados.
+    std::vector<GameObject*> objects;
+    scene.GetAllObjects(objects);
     int visible = 0;
-    scene.ForEach([&visible](const GameObject& go) { if (go.HasMesh() && go.IsActiveInHierarchy()) ++visible; });
+    for (const GameObject* go : objects)
+        if (go->HasMesh() && go->IsActiveInHierarchy()) ++visible;
     stats.culled = visible - stats.drawn;
 
     // === DEBUG DRAW ===
     if (showOctree && scene.octree.GetRoot())
         AddOctreeBoxes(*scene.octree.GetRoot());
     if (showCameraFrustums)
-        scene.ForEach([&](const GameObject& go) {
-            const auto* cam = static_cast<const ComponentCamera*>(go.GetComponent(Component::Type::Camera));
-            if (!cam || !cam->active || !go.IsActiveInHierarchy()) return;
+    {
+        for (const GameObject* go : objects)
+        {
+            const auto* cam = static_cast<const ComponentCamera*>(go->GetComponent(Component::Type::Camera));
+            if (!cam || !cam->active || !go->IsActiveInHierarchy()) continue;
             const glm::vec3 color = cam->cullingCamera ? glm::vec3(1.0f, 0.5f, 0.0f) : glm::vec3(1.0f, 1.0f, 0.2f);
-            AddFrustum(cam->GetProjection(aspect) * CameraViewFromWorld(go.worldMatrix), color);
-        });
+            AddFrustum(cam->GetProjection(aspect) * CameraViewFromWorld(go->worldMatrix), color);
+        }
+    }
     if (showPickRay && hasPickRay)
         AddLine(pickRayFrom, pickRayTo, glm::vec3(1.0f, 0.2f, 0.2f));
     FlushLines(projection * view);

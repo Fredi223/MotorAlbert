@@ -25,19 +25,23 @@ static std::vector<std::unique_ptr<GameObject>>::iterator FindInParent(GameObjec
 GameObject* Scene::FindByUid(uint64_t uid)
 {
     if (uid == 0) return nullptr;
-    GameObject* found = nullptr;
-    ForEach([&](GameObject& go) { if (go.uid == uid) found = &go; });
-    return found;
+    std::vector<GameObject*> objects;
+    GetAllObjects(objects);
+    for (GameObject* go : objects)
+        if (go->uid == uid) return go;
+    return nullptr;
 }
 
 const GameObject* Scene::FindCullingCamera() const
 {
-    const GameObject* found = nullptr;
-    ForEach([&found](const GameObject& go) {
-        const auto* cam = static_cast<const ComponentCamera*>(go.GetComponent(Component::Type::Camera));
-        if (!found && cam && cam->active && cam->cullingCamera && go.IsActiveInHierarchy()) found = &go;
-    });
-    return found;
+    std::vector<GameObject*> objects;
+    GetAllObjects(objects);
+    for (const GameObject* go : objects)
+    {
+        const auto* cam = static_cast<const ComponentCamera*>(go->GetComponent(Component::Type::Camera));
+        if (cam && cam->active && cam->cullingCamera && go->IsActiveInHierarchy()) return go;
+    }
+    return nullptr;
 }
 
 GameObject* Scene::CreateCamera(const glm::mat4& worldTransform)
@@ -67,16 +71,17 @@ void Scene::RebuildOctree()
 {
     UpdateTransforms();
 
-    glm::vec3 minB(FLT_MAX), maxB(-FLT_MAX);
-    size_t meshCount = 0;
-    ForEach([&](const GameObject& go) {
-        if (!go.HasMesh()) return;
-        minB = glm::min(minB, go.worldAabbMin);
-        maxB = glm::max(maxB, go.worldAabbMax);
-        ++meshCount;
-    });
+    std::vector<GameObject*> meshObjects;
+    GetMeshObjects(meshObjects);
 
-    if (meshCount == 0)
+    glm::vec3 minB(FLT_MAX), maxB(-FLT_MAX);
+    for (const GameObject* go : meshObjects)
+    {
+        minB = glm::min(minB, go->worldAabbMin);
+        maxB = glm::max(maxB, go->worldAabbMax);
+    }
+
+    if (meshObjects.empty())
     {
         // Sin mallas no hay limites reales (degenerarian a +-infinito): da igual cuales, una caja unidad.
         minB = glm::vec3(-1.0f);
@@ -91,7 +96,8 @@ void Scene::RebuildOctree()
     }
 
     octree.Create(minB, maxB);
-    ForEach([&](GameObject& go) { if (go.HasMesh()) octree.Insert(&go); });
+    for (GameObject* go : meshObjects)
+        octree.Insert(go);
     // Sin log: se reconstruye en cada frame en que algo se mueve (arrastrar en el Inspector).
 }
 
@@ -279,19 +285,24 @@ bool Scene::MoveDown(GameObject* go)
     return go && go != &root && SwapWithSibling(go, +1);
 }
 
+void Scene::GetAllObjects(std::vector<GameObject*>& out) const
+{
+    CollectObjects(root, out, false);
+}
+
 void Scene::GetMeshObjects(std::vector<GameObject*>& out) const
 {
-    CollectMeshObjects(root, out);
+    CollectObjects(root, out, true);
 }
 
 // Los hijos son unique_ptr: get() da GameObject* aunque la escena sea const (la escena no cambia,
 // solo se apuntan sus objetos).
-void Scene::CollectMeshObjects(const GameObject& node, std::vector<GameObject*>& out)
+void Scene::CollectObjects(const GameObject& node, std::vector<GameObject*>& out, bool onlyWithMesh)
 {
     for (const auto& child : node.children)
     {
-        if (child->HasMesh()) out.push_back(child.get());
-        CollectMeshObjects(*child, out);
+        if (!onlyWithMesh || child->HasMesh()) out.push_back(child.get());
+        CollectObjects(*child, out, onlyWithMesh);
     }
 }
 

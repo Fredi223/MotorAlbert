@@ -13,11 +13,14 @@ void UndoHistory::Reset(const Scene& scene, const GameObject* selected)
 UndoHistory::SceneState UndoHistory::Capture(const Scene& scene, const GameObject* selected)
 {
     SceneState s;
-    scene.ForEach([&s](const GameObject& go) {
+    std::vector<GameObject*> objects;
+    scene.GetAllObjects(objects);   // en preorden
+    for (const GameObject* go : objects)
+    {
         auto copy = std::make_unique<GameObject>();
-        copy->CopyDataFrom(go);
-        s.objects.push_back({ std::move(copy), go.parent ? go.parent->uid : 0 });
-    });
+        copy->CopyDataFrom(*go);
+        s.objects.push_back({ std::move(copy), go->parent ? go->parent->uid : 0 });
+    }
     s.selectedUid = selected ? selected->uid : 0;
     return s;
 }

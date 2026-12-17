@@ -27,10 +27,9 @@ public:
     bool useOctree = true;   // false = culling y picking prueban todos los objetos (Configuration lo compara)
     bool structureDirty = false;
 
-    // Recorre todos los objetos (sin la raiz) en preorden: cada padre antes que sus hijos y los
-    // hermanos en orden. f no debe anadir ni quitar objetos.
-    template <class F> void ForEach(F&& f) { Visit<GameObject>(root, f); }
-    template <class F> void ForEach(F&& f) const { Visit<const GameObject>(root, f); }
+    // Anade a out todos los objetos (sin la raiz) en preorden: cada padre antes que sus hijos y los
+    // hermanos en orden. Para recorrer la escena con un for normal.
+    void GetAllObjects(std::vector<GameObject*>& out) const;
 
     GameObject* FindByUid(uint64_t uid);
 
@@ -84,17 +83,8 @@ public:
     void Clear();
 
 private:
-    template <class Node, class F> static void Visit(Node& node, F& f)
-    {
-        for (const auto& child : node.children)
-        {
-            Node& c = *child;
-            f(c);
-            Visit<Node>(c, f);
-        }
-    }
-
     GameObject* AddChild(GameObject* parent, std::unique_ptr<GameObject> child);
     void RemoveFromOctree(GameObject& go);   // go y toda su rama
-    static void CollectMeshObjects(const GameObject& node, std::vector<GameObject*>& out);
+    // Recursiva: los hijos de node en preorden (solo los que tienen malla si onlyWithMesh).
+    static void CollectObjects(const GameObject& node, std::vector<GameObject*>& out, bool onlyWithMesh);
 };

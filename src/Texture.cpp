@@ -8,18 +8,22 @@
 #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
 #endif
 
+static GLint GlWrapMode(TextureWrap w)
+{
+    if (w == TextureWrap::Clamp) return GL_CLAMP_TO_EDGE;
+    if (w == TextureWrap::Mirrored) return GL_MIRRORED_REPEAT;
+    return GL_REPEAT;
+}
+
 void ApplySampler(GLuint texture, const TextureSampler& sampler)
 {
-    const auto wrap = [](TextureWrap w) {
-        return GLint(w == TextureWrap::Clamp ? GL_CLAMP_TO_EDGE : w == TextureWrap::Mirrored ? GL_MIRRORED_REPEAT : GL_REPEAT);
-    };
     GLint minF = GL_LINEAR_MIPMAP_LINEAR, magF = GL_LINEAR;
     if (sampler.filter == TextureFilter::Linear) minF = GL_LINEAR;
     else if (sampler.filter == TextureFilter::Nearest) minF = magF = GL_NEAREST;
     glTextureParameteri(texture, GL_TEXTURE_MIN_FILTER, minF);
     glTextureParameteri(texture, GL_TEXTURE_MAG_FILTER, magF);
-    glTextureParameteri(texture, GL_TEXTURE_WRAP_S, wrap(sampler.wrapS));
-    glTextureParameteri(texture, GL_TEXTURE_WRAP_T, wrap(sampler.wrapT));
+    glTextureParameteri(texture, GL_TEXTURE_WRAP_S, GlWrapMode(sampler.wrapS));
+    glTextureParameteri(texture, GL_TEXTURE_WRAP_T, GlWrapMode(sampler.wrapT));
 }
 
 GLuint UploadTexture(const TextureData& data)

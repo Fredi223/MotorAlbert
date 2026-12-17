@@ -497,18 +497,23 @@ void Editor::ReleaseRemovedResources(const std::vector<uint64_t>& removed)
 
     // Los GameObjects que usaban sus mallas o texturas se quedan sin ellas (la checker / sin malla).
     int unhooked = 0;
-    scene.ForEach([&](GameObject& go) {
-        if (auto* mesh = static_cast<ComponentMesh*>(go.GetComponent(Component::Type::Mesh)); mesh && gone.count(mesh->GetMeshUid()))
+    std::vector<GameObject*> objects;
+    scene.GetAllObjects(objects);
+    for (GameObject* go : objects)
+    {
+        auto* mesh = static_cast<ComponentMesh*>(go->GetComponent(Component::Type::Mesh));
+        if (mesh && gone.count(mesh->GetMeshUid()))
         {
             mesh->SetMesh(0);
             ++unhooked;
         }
-        if (auto* mat = static_cast<ComponentMaterial*>(go.GetComponent(Component::Type::Material)); mat && gone.count(mat->GetTextureUid()))
+        auto* mat = static_cast<ComponentMaterial*>(go->GetComponent(Component::Type::Material));
+        if (mat && gone.count(mat->GetTextureUid()))
         {
             mat->SetTexture(0);
             ++unhooked;
         }
-    });
+    }
     scene.structureDirty = true;   // las mallas quitadas ya no cuentan para el octree
 
     // Los snapshots tambien retienen esos recursos: sin el historial se descargan del todo.

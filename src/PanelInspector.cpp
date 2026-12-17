@@ -182,10 +182,13 @@ static void DrawCamera(ComponentCamera& comp, const GameObject& go, Scene& scene
     // Solo una culling camera a la vez: marcar esta desmarca las demas.
     if (ImGui::Checkbox("Culling camera", &comp.cullingCamera) && comp.cullingCamera)
     {
-        scene.ForEach([&](GameObject& other) {
-            auto* cam = static_cast<ComponentCamera*>(other.GetComponent(Component::Type::Camera));
+        std::vector<GameObject*> objects;
+        scene.GetAllObjects(objects);
+        for (GameObject* other : objects)
+        {
+            auto* cam = static_cast<ComponentCamera*>(other->GetComponent(Component::Type::Camera));
             if (cam && cam != &comp) cam->cullingCamera = false;
-        });
+        }
         Console::LogInfo("%s hace ahora el frustum culling", go.name.c_str());
     }
     ImGui::TextDisabled("Mira hacia su -Z local. El aspecto es el del viewport.");
@@ -336,14 +339,6 @@ static const char* TextureFormatName(TextureData::Format f)
     }
 }
 
-// Combo para un enum con valores 0..N-1.
-template <class E, size_t N>
-static void EnumCombo(const char* label, E& value, const char* const (&names)[N])
-{
-    int v = int(value);
-    if (ImGui::Combo(label, &v, names, int(N))) value = E(v);
-}
-
 void Editor::DrawAssetInspector()
 {
     const AssetNode* node = FindAssetNode(selectedAsset);
@@ -405,9 +400,13 @@ void Editor::DrawAssetInspector()
     static constexpr const char* filters[] = { "Linear + mipmaps", "Linear", "Nearest" };
     static constexpr const char* wraps[] = { "Repeat", "Clamp to edge", "Mirrored repeat" };
     TextureImportOptions& o = textureImportEdit;
-    EnumCombo("Filter", o.sampler.filter, filters);
-    EnumCombo("Wrap S", o.sampler.wrapS, wraps);
-    EnumCombo("Wrap T", o.sampler.wrapT, wraps);
+    // Los enums van de 0 a N-1 en el mismo orden que los nombres: el combo trabaja con su indice.
+    int filter = (int)o.sampler.filter;
+    if (ImGui::Combo("Filter", &filter, filters, IM_ARRAYSIZE(filters))) o.sampler.filter = (TextureFilter)filter;
+    int wrapS = (int)o.sampler.wrapS;
+    if (ImGui::Combo("Wrap S", &wrapS, wraps, IM_ARRAYSIZE(wraps))) o.sampler.wrapS = (TextureWrap)wrapS;
+    int wrapT = (int)o.sampler.wrapT;
+    if (ImGui::Combo("Wrap T", &wrapT, wraps, IM_ARRAYSIZE(wraps))) o.sampler.wrapT = (TextureWrap)wrapT;
 
     // En los DXT solo se puede voltear en Y (DdsLoader ya invierte las filas de los bloques).
     const bool compressed = assetPreview && assetPreview->format != TextureData::Format::RGBA8;
@@ -475,7 +474,8 @@ void Editor::DrawModelAssetInspector(uint64_t modelUid)
     if (ImGui::DragFloat("Global scale", &o.globalScale, 0.01f, 0.001f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
         o.globalScale = std::max(0.001f, o.globalScale);
     static constexpr const char* axes[] = { "Y up (sin giro)", "Z up (-90 en X)", "Custom" };
-    EnumCombo("Axis", o.axis, axes);
+    int axis = (int)o.axis;
+    if (ImGui::Combo("Axis", &axis, axes, IM_ARRAYSIZE(axes))) o.axis = (ModelImportOptions::Axis)axis;
     if (o.axis == ModelImportOptions::Axis::Custom)
         ImGui::DragFloat3("Rotation (deg)", glm::value_ptr(o.customRotation), 0.5f);
     ImGui::Checkbox("Ignore cameras", &o.ignoreCameras);

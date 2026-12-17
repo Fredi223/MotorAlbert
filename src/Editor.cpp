@@ -366,7 +366,11 @@ void Editor::AssignDroppedTexture(uint64_t textureUid)
 {
     GameObject* target = (selectedObject && selectedObject->HasMesh()) ? selectedObject : nullptr;
     if (!target)
-        scene.ForEach([&target](GameObject& o) { if (!target && o.HasMesh()) target = &o; });
+    {
+        std::vector<GameObject*> meshObjects;
+        scene.GetMeshObjects(meshObjects);
+        if (!meshObjects.empty()) target = meshObjects.front();
+    }
     if (!target)
     {
         Console::LogInfo("No hay GameObjects con malla para aplicar la textura (queda importada en Assets/)");

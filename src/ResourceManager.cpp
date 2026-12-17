@@ -4,6 +4,7 @@
 #include <cctype>
 #include <chrono>
 #include <fstream>
+#include <iterator>   // std::size
 #include <set>
 #include <vector>
 #include <nlohmann/json.hpp>
@@ -80,13 +81,13 @@ namespace
     constexpr const char* FILTER_NAMES[] = { "linear_mipmaps", "linear", "nearest" };
     constexpr const char* WRAP_NAMES[] = { "repeat", "clamp", "mirrored" };
 
-    template <class E, size_t N>
-    E EnumFromJson(const json& j, const char* key, const char* const (&names)[N], E fallback)
+    // Posicion de j[key] en names (los enums van de 0 a count-1 en el mismo orden), o fallback.
+    uint32_t IndexFromJson(const json& j, const char* key, const char* const* names, uint32_t count, uint32_t fallback)
     {
         const auto it = j.find(key);
         if (it == j.end() || !it->is_string()) return fallback;
-        for (size_t i = 0; i < N; ++i)
-            if (it->get<std::string>() == names[i]) return E(i);
+        for (uint32_t i = 0; i < count; ++i)
+            if (it->get<std::string>() == names[i]) return i;
         return fallback;
     }
 
@@ -102,9 +103,9 @@ namespace
         const auto it = meta.find("import");
         if (it == meta.end() || !it->is_object()) return o;
         const json& j = *it;
-        o.sampler.filter = EnumFromJson(j, "filter", FILTER_NAMES, o.sampler.filter);
-        o.sampler.wrapS = EnumFromJson(j, "wrapS", WRAP_NAMES, o.sampler.wrapS);
-        o.sampler.wrapT = EnumFromJson(j, "wrapT", WRAP_NAMES, o.sampler.wrapT);
+        o.sampler.filter = (TextureFilter)IndexFromJson(j, "filter", FILTER_NAMES, (uint32_t)std::size(FILTER_NAMES), (uint32_t)o.sampler.filter);
+        o.sampler.wrapS = (TextureWrap)IndexFromJson(j, "wrapS", WRAP_NAMES, (uint32_t)std::size(WRAP_NAMES), (uint32_t)o.sampler.wrapS);
+        o.sampler.wrapT = (TextureWrap)IndexFromJson(j, "wrapT", WRAP_NAMES, (uint32_t)std::size(WRAP_NAMES), (uint32_t)o.sampler.wrapT);
         o.flipX = j.value("flipX", false);
         o.flipY = j.value("flipY", false);
         return o;
@@ -128,7 +129,7 @@ namespace
         const json& j = *it;
         if (const auto s = j.find("globalScale"); s != j.end() && s->is_number())
             o.globalScale = std::max(0.0001f, s->get<float>());   // escala 0 dejaria el modelo sin matriz invertible
-        o.axis = EnumFromJson(j, "axis", AXIS_NAMES, o.axis);
+        o.axis = (ModelImportOptions::Axis)IndexFromJson(j, "axis", AXIS_NAMES, (uint32_t)std::size(AXIS_NAMES), (uint32_t)o.axis);
         if (const auto r = j.find("customRotation"); r != j.end() && r->is_array() && r->size() == 3 &&
             (*r)[0].is_number() && (*r)[1].is_number() && (*r)[2].is_number())
             o.customRotation = glm::vec3((*r)[0].get<float>(), (*r)[1].get<float>(), (*r)[2].get<float>());

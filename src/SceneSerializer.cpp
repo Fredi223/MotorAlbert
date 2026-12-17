@@ -52,12 +52,15 @@ namespace
 
 json SceneSerializer::ToJson(const Scene& scene)
 {
+    std::vector<GameObject*> all;
+    scene.GetAllObjects(all);   // en preorden: al cargar, cada padre existe antes que sus hijos
     json objects = json::array();
-    scene.ForEach([&objects](const GameObject& go) {
+    for (const GameObject* go : all)
+    {
         json j;
-        go.Save(j);
+        go->Save(j);
         objects.push_back(j);
-    });
+    }
     return { { "version", SCENE_VERSION }, { "gameObjects", objects } };
 }
 

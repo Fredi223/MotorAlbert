@@ -58,9 +58,9 @@ bool Editor::LoadScene(const std::string& assetPath)
     history.Clear();
     history.Reset(scene, selectedObject);
     SetCurrentScene(assetPath);
-    size_t count = 0;
-    scene.ForEach([&count](const GameObject&) { ++count; });
-    Console::LogInfo("Escena cargada: Assets/%s (%zu GameObjects)", assetPath.c_str(), count);
+    std::vector<GameObject*> objects;
+    scene.GetAllObjects(objects);
+    Console::LogInfo("Escena cargada: Assets/%s (%zu GameObjects)", assetPath.c_str(), objects.size());
     return true;
 }
 

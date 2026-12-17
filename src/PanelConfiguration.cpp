@@ -137,12 +137,14 @@ void Editor::DrawConfiguration()
             }
 
             // Las mallas compartidas (duplicados) se cuentan una vez: estan una sola vez en memoria.
-            size_t objectCount = 0;
+            std::vector<GameObject*> objects;
+            scene.GetAllObjects(objects);
+            const size_t objectCount = objects.size();
             std::vector<const Mesh*> meshes;
-            scene.ForEach([&](const GameObject& o) {
-                ++objectCount;
-                if (const auto* m = static_cast<const ComponentMesh*>(o.GetComponent(Component::Type::Mesh)); m && m->GetMesh()) meshes.push_back(&m->GetMesh()->data);
-            });
+            for (const GameObject* o : objects) {
+                const auto* m = static_cast<const ComponentMesh*>(o->GetComponent(Component::Type::Mesh));
+                if (m && m->GetMesh()) meshes.push_back(&m->GetMesh()->data);
+            }
             std::sort(meshes.begin(), meshes.end());
             meshes.erase(std::unique(meshes.begin(), meshes.end()), meshes.end());
 
