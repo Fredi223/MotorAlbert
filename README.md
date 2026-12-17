@@ -141,11 +141,25 @@ Todas se pueden acoplar (docking) y mostrar u ocultar desde el menú **View**.
     haya borrado.
 - **Resources**: todos los recursos (mallas, texturas, modelos) con su UID, su archivo de
   `Library/` y su **número de referencias**; los cargados en memoria salen en verde.
-- **Configuration**: información del sistema y de la GPU, ventana y VSync, frustum culling,
-  cámara del editor, texturas cargadas (y su VRAM aproximada), memoria y rendimiento.
+- **Configuration**: información del sistema y de la GPU, ventana y VSync, frustum culling
+  (con la casilla *Use Octree* y el número de tests), cámara del editor, texturas cargadas (y
+  su VRAM aproximada), memoria, rendimiento y **Time**: el reloj real (desde que arranca el
+  programa) y el reloj de juego (solo avanza en Play), con su escala.
 - **Console**: log de todo lo que hace el motor (también sale en la terminal).
 - **View > Debug Draw**: AABBs (verde), octree (azul), rayo del picking (rojo) y frustums de
   las cámaras (amarillo; la culling camera en naranja).
+
+### Menú principal
+
+- **File**: *New Scene*, *Open Scene...*, *Save Scene*, *Save Scene As...* y *Exit*.
+- **Edit**: *Undo* / *Redo*.
+- **View**: mostrar u ocultar Console, Inspector, Hierarchy, Configuration, Assets,
+  Resources y About; normales por vértice (*Normals*) y por cara (*Face Normals*) de toda
+  la escena; y el submenú *Debug Draw*.
+- **GameObject**: *Create Empty*, *Create Empty Child*, *3D Object* (*Cube*, *Sphere*,
+  *Cylinder*, *Cone* y *Plane*) y *Camera*.
+- **Help**: *Documentation* (documentación en GitHub), *Report Bug* (issues),
+  *Download Latest* (releases) y *About*.
 
 ## Funcionalidades extra
 
@@ -162,7 +176,7 @@ Además de lo que pide la entrega:
 - **Picking por triángulos**: el octree y los AABB descartan, y el resultado final es el
   triángulo más cercano que toca el rayo (Möller–Trumbore), no la caja.
 - **Debug draw** del octree, de los AABB, del rayo del picking y de los frustums.
-- **Step** y **escala de tiempo** en la simulación, y un tiempo de juego separado del real.
+- **Step** y **escala de tiempo** en la simulación.
 - **Componente Rotator** para ver la simulación en marcha.
 - **Cargador DDS propio** (DXT1/3/5 y sin comprimir): en `Library/` las texturas DDS se
   guardan comprimidas, con sus mipmaps.
@@ -179,31 +193,59 @@ Además de lo que pide la entrega:
   solo, con los mismos UIDs.
   Assimp y stb_image solo se usan al importar; el resto del tiempo todo se carga de
   `Library/`. Las primitivas también son recursos (con UIDs fijos 1–5).
+- **Importadores por tipo**: `MeshImporter`, `TextureImporter` y `ModelImporter`, cada uno
+  con `Import` (desde Assimp, stb_image o el lector DDS), `Save` y `Load` de su formato
+  propio. La consola escribe cuánto tarda importar cada asset y cuánto tarda cargarlo desde
+  `Library/`, para comparar los dos caminos.
 - **`.meta`**: cada asset tiene un `.meta` (JSON) con su UID, su fecha, sus opciones de
-  importado (`"import"`) y, en los FBX, los UIDs de sus mallas. Al arrancar se importa lo que no tiene `.meta`, lo que ha cambiado y lo
-  que falta en `Library/`. Si se borra `Library/`, se regenera con los mismos UIDs, así que
-  las escenas guardadas siguen funcionando.
+  importado (`"import"`) y, en los FBX, los UIDs de sus mallas. Al arrancar se importa lo
+  que no tiene `.meta`, lo que ha cambiado y lo que falta en `Library/`. Si se borra
+  `Library/`, se regenera con los mismos UIDs, así que las escenas guardadas siguen
+  funcionando.
 - **Conteo de referencias**: cada recurso es una clase (`ResourceMesh`, `ResourceTexture`,
-  `ResourceModel`, que heredan de `Resource`) con su `referenceCount`. Los componentes lo piden con
-  `RequestResource(uid)` y lo sueltan con `ReleaseResource(uid)` (al cambiarlo o al destruirse). Un
-  recurso se carga de `Library/` con su primera referencia y se descarga de la GPU con la última (la
-  consola lo indica; al salir comprueba que todos han quedado a 0). El panel
-  Resources lo muestra; las referencias incluyen los pasos del historial de deshacer.
+  `ResourceModel`, que heredan de `Resource`) con su `referenceCount`. Los componentes lo
+  piden con `RequestResource(uid)` y lo sueltan con `ReleaseResource(uid)` (al cambiarlo o
+  al destruirse). Un recurso se carga de `Library/` con su primera referencia y se descarga
+  de la GPU con la última (la consola lo indica; al salir comprueba que todos han quedado
+  a 0). El panel Resources lo muestra; las referencias incluyen los pasos del historial de
+  deshacer.
+- **Componentes**: todos heredan de la clase base `Component` (tipo, `active`, `owner`,
+  `Enable` / `Disable` / `Update`). Un GameObject guarda su lista de componentes y tiene
+  `CreateComponent`, `GetComponent` y `RemoveComponent`. El **Transform** es un componente
+  más (siempre el primero, no se puede quitar) y guarda la rotación como **cuaternión**; el
+  Inspector la muestra y la edita en grados. Cada GameObject tiene su casilla *Active*.
 - **Escena**: cada GameObject es dueño de sus hijos (`unique_ptr`) y tiene un UID de 64
   bits. En los archivos solo se guardan UIDs, nunca punteros. El transform es local y la
-  matriz de mundo se recalcula cada frame. La serialización de la escena es la misma que
-  usa Play / Stop para guardar el estado inicial en memoria.
+  matriz de mundo se recalcula cada frame.
+- **Serialización por componente**: cada componente tiene su `Save` / `Load` (JSON) y el
+  GameObject guarda sus datos y su lista de componentes; `SceneSerializer` solo recorre la
+  escena. Las escenas son la **versión 2** (rotación como cuaternión `[x, y, z, w]`); las de
+  la versión anterior (en grados) se siguen abriendo y se convierten al guardar. Play / Stop
+  usa la misma serialización para guardar el estado inicial en memoria.
+- **Tiempo**: la clase `Time` sigue la API de Unity (`time`, `deltaTime`, `timeScale`,
+  `frameCount`, `realtimeSinceStartup`, `realDeltaTime`). Hay dos relojes: el real, que no
+  se para nunca (lo usa la cámara del editor), y el de juego, que solo avanza en Play.
 - **Octree**: se reconstruye cuando cambia la escena, con los límites de la propia escena.
   Operaciones `Create`, `Clear`, `Insert`, `Remove` e `Intersect` (frustum o rayo). El
   frustum culling descarta subárboles enteros, y el picking solo prueba los objetos de
   los nodos que cruza el rayo. En **Configuration** se puede desactivar para comparar
   el número de tests de AABB del culling y del último picking con y sin octree.
-- **Separación motor / editor**: el código del motor no depende de ImGui. *Motor*: `Scene`,
-  `GameObject`, `Component`, `Resource`, `ResourceManager`, los importadores (`ModelImporter`,
-  `MeshImporter`, `TextureImporter`), `SceneSerializer`, `Simulation`, `Renderer`, `Octree`,
-  `Geometry`, `Camera`, `Shaders`, `Mesh`, `Texture`, `DdsLoader`, `Primitives`, `FrameTiming`, `Time` (en `TimeManager.h`).
-  *Editor*: la clase `Editor`, repartida en un archivo por panel (`Panel*.cpp`), `EditorCamera.cpp`, `EditorSceneFile.cpp`,
-  y `UndoHistory`.
+- **Separación motor / editor**: el código del motor no depende de ImGui.
+  - *Motor*: `Scene`, `GameObject`, `Component`, `Resource`, `ResourceManager`, los
+    importadores (`ModelImporter`, `MeshImporter`, `TextureImporter`), `SceneSerializer`,
+    `Simulation`, `Renderer`, `Octree`, `Geometry`, `Camera`, `Shaders`, `Mesh`, `Texture`,
+    `DdsLoader`, `Primitives`, `FrameTiming` y `Time` (en `TimeManager.h`).
+  - *Editor*: la clase `Editor`, repartida en un archivo por panel (`Panel*.cpp`),
+    `EditorCamera.cpp` y `EditorSceneFile.cpp`, y `UndoHistory`.
+- **Lector DDS y compresión por bloques** (pregunta de la entrega 1): sí. DXT divide la
+  imagen en bloques de 4×4 píxeles. En DXT1 cada bloque ocupa 8 bytes: dos colores en
+  RGB565 y 2 bits por píxel para elegir entre ellos o dos colores interpolados. DXT3 y DXT5
+  añaden 8 bytes de alfa (DXT3 con 4 bits por píxel; DXT5 con dos alfas extremos y 3 bits por
+  píxel para interpolar). El lector no descomprime nada: calcula el tamaño de cada mipmap en
+  bloques (`(ancho+3)/4 × (alto+3)/4 × 8 o 16 bytes`) y lo sube tal cual con
+  `glCompressedTexImage2D`. Para voltear en Y (OpenGL tiene el origen abajo) invierte el orden
+  de las filas de bloques y, dentro de cada bloque, el de sus 4 filas de índices de color y de
+  alfa. El volteo en X no se hace en los comprimidos.
 - El código del motor compila sin avisos con `/W4`.
 - **Street environment** se instancia al arrancar desde su `.model` de `Library/`. La Baker
   House necesita un giro de +90° en X: lo lleva su `.meta` como opción de importado (*Axis:
